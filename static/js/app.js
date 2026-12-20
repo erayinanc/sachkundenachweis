@@ -460,7 +460,7 @@
       } else {
         $("study-empty-title").textContent = "All failed questions cleared!";
         $("study-empty-text").textContent =
-          "You answered every previously failed question correctly twice in a row.";
+          `You answered every previously failed question correctly ${formatMasteryPhrase(state.settings.mastery_target)}.`;
       }
       return;
     }
@@ -765,7 +765,7 @@
         ? `<span class="badge-miss">Missed ${p.total_wrong}×</span>`
         : "";
     const streakBadge = p.is_mastered
-      ? `<span class="badge-streak is-mastered">✓ Mastered (2/2)</span>`
+      ? `<span class="badge-streak is-mastered">✓ Mastered (${p.mastery_target}/${p.mastery_target})</span>`
       : `<span class="badge-streak">Streak ${p.consecutive_correct}/${p.mastery_target}</span>`;
 
     const imgHtml =
@@ -895,11 +895,11 @@
       if (state.failedScope === "active" && data.all_count > 0) {
         $("failed-empty-title").textContent = "All failed questions are cleared!";
         $("failed-empty-desc").textContent =
-          `You have cleared every question you previously missed (2/2). Switch to "All Previously Missed" (${data.all_count}) to review your history.`;
+          `You have cleared every question you previously missed (${state.settings.mastery_target}/${state.settings.mastery_target}). Switch to "All Previously Missed" (${data.all_count}) to review your history.`;
       } else {
         $("failed-empty-title").textContent = "No failed questions yet!";
         $("failed-empty-desc").textContent =
-          "Any question you miss during Smart Study will appear here with its miss count until you get it right twice in a row.";
+          `Any question you miss during Smart Study will appear here with its miss count until you get it right ${formatMasteryPhrase(state.settings.mastery_target)}.`;
       }
       return;
     }
@@ -992,7 +992,7 @@
             ? `<span class="badge-pass">PASSED</span>`
             : `<span class="badge-miss">NOT PASSED</span>`;
           const dt = h.completed_at ? new Date(h.completed_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
-          const timeStr = h.timed_out ? "20:00 (timeout)" : formatTimeMMSS(h.elapsed_seconds);
+          const timeStr = h.timed_out ? `${formatTimeMMSS(h.elapsed_seconds)} (timeout)` : formatTimeMMSS(h.elapsed_seconds);
           return `
             <div class="exam-history-row">
               <div class="exam-history-left">
@@ -1225,7 +1225,7 @@
     $("exam-result-badge").textContent = r.passed ? "PASSED" : "NOT PASSED";
     $("exam-result-score").textContent = `${r.correct_count} / ${r.total_questions} (${r.score_pct}%)`;
     const timeNote = r.timed_out
-      ? "Time expired (20:00)"
+      ? `Time expired (${formatTimeMMSS(r.elapsed_seconds)})`
       : `Completed in ${formatTimeMMSS(r.elapsed_seconds)}`;
     const unansNote = r.unanswered_count > 0 ? ` · ${r.unanswered_count} unanswered` : "";
     $("exam-result-meta").textContent =
