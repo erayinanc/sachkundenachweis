@@ -232,6 +232,7 @@ def test_settings_dynamic_mastery_and_reset_options(client):
     assert defaults == {
         "mastery_target": 2,
         "show_german": True,
+        "shuffle_options": True,
         "exam_question_count": 30,
         "exam_duration_minutes": 20,
     }
@@ -240,6 +241,7 @@ def test_settings_dynamic_mastery_and_reset_options(client):
     assert client.post("/api/settings", json={"mastery_target": 0}).status_code == 400
     assert client.post("/api/settings", json={"mastery_target": 6}).status_code == 400
     assert client.post("/api/settings", json={"show_german": "yes"}).status_code == 400
+    assert client.post("/api/settings", json={"shuffle_options": "yes"}).status_code == 400
 
     # Answer Q6 correctly twice -> mastered at default target=2
     for _ in range(2):
@@ -253,12 +255,14 @@ def test_settings_dynamic_mastery_and_reset_options(client):
         json={
             "mastery_target": 3,
             "show_german": False,
+            "shuffle_options": False,
             "exam_question_count": 10,
             "exam_duration_minutes": 15,
         },
     ).get_json()
     assert updated["mastery_target"] == 3
     assert updated["show_german"] is False
+    assert updated["shuffle_options"] is False
 
     dash = client.get("/api/dashboard").get_json()["overall"]
     assert dash["mastery_target"] == 3

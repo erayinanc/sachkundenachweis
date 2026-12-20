@@ -2,6 +2,7 @@
   "use strict";
 
   const RING_CIRCUMFERENCE = 2 * Math.PI * 58; // r = 58 in SVG
+  const DISPLAY_LETTERS = ["A", "B", "C", "D", "E", "F"];
 
   const state = {
     view: "dashboard",
@@ -10,6 +11,7 @@
     failedScope: "active", // "active" | "all"
     currentQuestion: null,
     currentProgress: null,
+    currentOptionOrder: [],
     selectedOptions: new Set(),
     submitted: false,
     submitting: false,
@@ -19,6 +21,7 @@
     settings: {
       mastery_target: 2,
       show_german: true,
+      shuffle_options: true,
       exam_question_count: 30,
       exam_duration_minutes: 20,
     },
@@ -28,6 +31,7 @@
     active: false,
     grading: false,
     questions: [],
+    optionOrders: {},
     answers: {},
     index: 0,
     durationSeconds: 1200,
@@ -86,6 +90,29 @@
 
   function pluralize(count, singular, plural = `${singular}s`) {
     return `${count} ${count === 1 ? singular : plural}`;
+  }
+
+  function getOptionOrder(optionsObj) {
+    const keys = Object.keys(optionsObj || {}).sort();
+    if (!state.settings.shuffle_options || keys.length <= 1) {
+      return keys;
+    }
+    const shuffled = [...keys];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+
+  function mapCanonicalToDisplayLetters(canonicalLetters, optionOrder) {
+    const order = optionOrder && optionOrder.length > 0 ? optionOrder : [...canonicalLetters].sort();
+    return canonicalLetters
+      .map((canonical) => {
+        const idx = order.indexOf(canonical);
+        return idx >= 0 ? DISPLAY_LETTERS[idx] || canonical : canonical;
+      })
+      .sort();
   }
 
   function bookmarkSvg() {
@@ -531,21 +558,23 @@
       imgEl.removeAttribute("src");
     }
 
-    // Bilingual options
+    // Bilingual options (canonical keys preserved in data-letter; visual order optionally shuffled)
     const optionsEl = $("q-options");
-    const letters = Object.keys(q.options).sort();
+    const letters = getOptionOrder(q.options);
+    state.currentOptionOrder = letters;
     const optsDe = q.options_de || {};
     optionsEl.innerHTML = letters
-      .map((letter) => {
-        const deLine = optsDe[letter]
-          ? `<span class="opt-de">${escapeHtml(optsDe[letter])}</span>`
+      .map((canonicalLetter, idx) => {
+        const displayLetter = DISPLAY_LETTERS[idx] || canonicalLetter;
+        const deLine = optsDe[canonicalLetter]
+          ? `<span class="opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
           : "";
         return `
-          <button class="option-btn" type="button" data-letter="${letter}" aria-pressed="false">
+          <button class="option-btn" type="button" data-letter="${canonicalLetter}" data-display-letter="${displayLetter}" aria-pressed="false">
             <span class="opt-check" aria-hidden="true">✓</span>
-            <span class="opt-letter">${letter}.</span>
+            <span class="opt-letter">${displayLetter}.</span>
             <span class="opt-body">
-              <span class="opt-en">${escapeHtml(q.options[letter])}</span>
+              <span class="opt-en">${escapeHtml(q.options[canonicalLetter])}</span>
               ${deLine}
             </span>
           </button>
@@ -682,31 +711,40 @@
     const fb = $("q-feedback");
     fb.className = `feedback-box ${result.is_correct ? "is-correct" : "is-wrong"}`;
 
+    const target = result.progress.mastery_target || state.settings.mastery_target || 2;
+    const streak = result.progress.consecutive_correct;
+    const needed = Math.max(target - streak, 1);
+    const masteryPhrase = formatMasteryPhrase(target);
+
     if (result.is_correct) {
       let title = "✓ Correct!";
       let detail = "";
       if (result.cleared_from_failed) {
-        title = "✓ Correct — Cleared from Failed Questions & Mastered (2/2)!";
-        detail = `Great recovery! You nailed this previously missed question twice in a row.`;
+        title = `✓ Correct — Cleared from Failed Questions & Mastered (${target}/${target})!`;
+        detail = `Great recovery! You nailed this previously missed question ${masteryPhrase}.`;
       } else if (result.newly_mastered) {
-        title = "✓ Correct — Question Mastered (2/2)!";
-        detail = "You have answered this question correctly twice in a row.";
+        title = `✓ Correct — Question Mastered (${target}/${target})!`;
+        detail = `You have answered this question correctly ${masteryPhrase}.`;
       } else if (result.progress.needs_remediation) {
-        detail = `Streak is now 1/2 — answer it correctly once more to clear it from Failed Questions.`;
+        detail = `Streak is now ${streak}/${target} — answer it correctly ${pluralize(needed, "more time")} in a row to clear it from Failed Questions.`;
       } else if (result.progress.is_mastered) {
-        detail = "Bonus review correct — still mastered (2/2).";
+        detail = `Bonus review correct — still mastered (${target}/${target}).`;
       } else {
-        detail = "Streak is now 1/2 — get it right one more time to master this question.";
+        detail = `Streak is now ${streak}/${target} — get it right ${pluralize(needed, "more time")} in a row to master this question.`;
       }
       fb.innerHTML = `<div class="feedback-title">${title}</div><div class="feedback-detail">${detail}</div>`;
     } else {
-      const answerStr = result.correct_answers.join(", ");
+      const displayCorrect = mapCanonicalToDisplayLetters(
+        result.correct_answers,
+        state.currentOptionOrder
+      );
+      const answerStr = displayCorrect.join(", ");
       const missStr = pluralize(result.progress.total_wrong, "time");
       fb.innerHTML = `
-        <div class="feedback-title">✕ Not quite — Streak reset to 0/2</div>
+        <div class="feedback-title">✕ Not quite — Streak reset to 0/${target}</div>
         <div class="feedback-detail">
-          <strong>Correct answer${result.correct_answers.length > 1 ? "s" : ""}: ${escapeHtml(answerStr)}</strong><br/>
-          You have missed this question <strong>${missStr}</strong>. It is queued to reappear during study until you answer it correctly twice in a row.
+          <strong>Correct answer${displayCorrect.length > 1 ? "s" : ""}: ${escapeHtml(answerStr)}</strong><br/>
+          You have missed this question <strong>${missStr}</strong>. It is queued to reappear during study until you answer it correctly ${masteryPhrase}.
         </div>
       `;
     }
@@ -989,6 +1027,10 @@
     try {
       const data = await apiFetch("/api/exam/start");
       examState.questions = data.questions || [];
+      examState.optionOrders = {};
+      for (const q of examState.questions) {
+        examState.optionOrders[q.id] = getOptionOrder(q.options);
+      }
       examState.answers = {};
       examState.index = 0;
       examState.durationSeconds = data.duration_seconds || 1200;
@@ -1078,21 +1120,22 @@
     }
 
     const selectedSet = examState.answers[q.id] || new Set();
-    const letters = Object.keys(q.options).sort();
+    const letters = examState.optionOrders[q.id] || Object.keys(q.options).sort();
     const optsDe = q.options_de || {};
     const optionsEl = $("exam-options");
     optionsEl.innerHTML = letters
-      .map((letter) => {
-        const isSel = selectedSet.has(letter);
-        const deLine = optsDe[letter]
-          ? `<span class="opt-de">${escapeHtml(optsDe[letter])}</span>`
+      .map((canonicalLetter, idx) => {
+        const displayLetter = DISPLAY_LETTERS[idx] || canonicalLetter;
+        const isSel = selectedSet.has(canonicalLetter);
+        const deLine = optsDe[canonicalLetter]
+          ? `<span class="opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
           : "";
         return `
-          <button class="option-btn ${isSel ? "is-selected" : ""}" type="button" data-letter="${letter}" aria-pressed="${isSel}">
+          <button class="option-btn ${isSel ? "is-selected" : ""}" type="button" data-letter="${canonicalLetter}" data-display-letter="${displayLetter}" aria-pressed="${isSel}">
             <span class="opt-check" aria-hidden="true">✓</span>
-            <span class="opt-letter">${letter}.</span>
+            <span class="opt-letter">${displayLetter}.</span>
             <span class="opt-body">
-              <span class="opt-en">${escapeHtml(q.options[letter])}</span>
+              <span class="opt-en">${escapeHtml(q.options[canonicalLetter])}</span>
               ${deLine}
             </span>
           </button>
@@ -1225,11 +1268,12 @@
             : "";
 
         const optsDe = q.options_de || {};
-        const optsHtml = Object.keys(q.options)
-          .sort()
-          .map((letter) => {
-            const isRight = correctSet.has(letter);
-            const isPicked = selectedSet.has(letter);
+        const order = examState.optionOrders[q.id] || Object.keys(q.options).sort();
+        const optsHtml = order
+          .map((canonicalLetter, optIdx) => {
+            const displayLetter = DISPLAY_LETTERS[optIdx] || canonicalLetter;
+            const isRight = correctSet.has(canonicalLetter);
+            const isPicked = selectedSet.has(canonicalLetter);
             let cls = "review-opt";
             let sym = "•";
             if (isRight && isPicked) {
@@ -1242,14 +1286,14 @@
               cls += " is-wrong-pick";
               sym = "✕";
             }
-            const deLine = optsDe[letter]
-              ? `<span class="review-opt-de">${escapeHtml(optsDe[letter])}</span>`
+            const deLine = optsDe[canonicalLetter]
+              ? `<span class="review-opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
               : "";
             return `
               <div class="${cls}">
                 <span>${sym}</span>
                 <span class="review-opt-text">
-                  <span><strong>${letter}.</strong> ${escapeHtml(q.options[letter])}</span>
+                  <span><strong>${displayLetter}.</strong> ${escapeHtml(q.options[canonicalLetter])}</span>
                   ${deLine}
                 </span>
               </div>
@@ -1399,6 +1443,9 @@
     $("setting-show-german").addEventListener("change", (e) => {
       saveSettingPatch({ show_german: Boolean(e.target.checked) });
     });
+    $("setting-shuffle-options").addEventListener("change", (e) => {
+      saveSettingPatch({ shuffle_options: Boolean(e.target.checked) });
+    });
     $("setting-dark-theme").addEventListener("change", (e) => {
       applyTheme(e.target.checked ? "dark" : "light");
     });
@@ -1533,16 +1580,19 @@
         return;
       }
 
-      const keyMap = {
-        a: "A", "1": "A",
-        b: "B", "2": "B",
-        c: "C", "3": "C",
-        d: "D", "4": "D",
+      const keyIndexMap = {
+        a: 0, "1": 0,
+        b: 1, "2": 1,
+        c: 2, "3": 2,
+        d: 3, "4": 3,
       };
-      const letter = keyMap[lower];
-      if (letter && !state.submitted && !state.submitting) {
-        e.preventDefault();
-        toggleOption(letter);
+      const optIdx = keyIndexMap[lower];
+      if (optIdx !== undefined && !state.submitted && !state.submitting) {
+        const canonicalLetter = state.currentOptionOrder[optIdx];
+        if (canonicalLetter) {
+          e.preventDefault();
+          toggleOption(canonicalLetter);
+        }
         return;
       }
       if (e.key === "Enter") {
@@ -1581,6 +1631,7 @@
 
     if ($("setting-mastery-target")) $("setting-mastery-target").value = String(s.mastery_target);
     if ($("setting-show-german")) $("setting-show-german").checked = Boolean(s.show_german);
+    if ($("setting-shuffle-options")) $("setting-shuffle-options").checked = Boolean(s.shuffle_options);
     if ($("setting-dark-theme")) {
       $("setting-dark-theme").checked = document.documentElement.dataset.theme === "dark";
     }

@@ -8,6 +8,7 @@
   const DEFAULT_SETTINGS = {
     mastery_target: 2,
     show_german: true,
+    shuffle_options: true,
     exam_question_count: 30,
     exam_duration_minutes: 20,
   };
@@ -68,6 +69,9 @@
           if (typeof parsed.show_german === "boolean") {
             out.show_german = parsed.show_german;
           }
+          if (typeof parsed.shuffle_options === "boolean") {
+            out.shuffle_options = parsed.shuffle_options;
+          }
           if (Number.isInteger(parsed.exam_question_count)) {
             out.exam_question_count = Math.max(5, Math.min(197, parsed.exam_question_count));
           }
@@ -103,6 +107,12 @@
         throw new Error("show_german must be a boolean.");
       }
       current.show_german = updates.show_german;
+    }
+    if ("shuffle_options" in updates) {
+      if (typeof updates.shuffle_options !== "boolean") {
+        throw new Error("shuffle_options must be a boolean.");
+      }
+      current.shuffle_options = updates.shuffle_options;
     }
     if ("exam_question_count" in updates) {
       const val = updates.exam_question_count;

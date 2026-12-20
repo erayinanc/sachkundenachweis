@@ -185,6 +185,7 @@ def init_db(
 DEFAULT_SETTINGS: dict[str, Any] = {
     "mastery_target": 2,
     "show_german": True,
+    "shuffle_options": True,
     "exam_question_count": 30,
     "exam_duration_minutes": 20,
 }
@@ -206,6 +207,7 @@ def get_settings(conn: sqlite3.Connection) -> dict[str, Any]:
     # Clamp numeric values safely
     settings["mastery_target"] = max(1, min(5, int(settings["mastery_target"])))
     settings["show_german"] = bool(settings["show_german"])
+    settings["shuffle_options"] = bool(settings["shuffle_options"])
     settings["exam_question_count"] = max(5, min(197, int(settings["exam_question_count"])))
     settings["exam_duration_minutes"] = max(5, min(120, int(settings["exam_duration_minutes"])))
     return settings
@@ -227,6 +229,12 @@ def update_settings(conn: sqlite3.Connection, updates: dict[str, Any]) -> dict[s
         if not isinstance(val, bool):
             raise ValueError("show_german must be a boolean.")
         to_save["show_german"] = val
+
+    if "shuffle_options" in updates:
+        val = updates["shuffle_options"]
+        if not isinstance(val, bool):
+            raise ValueError("shuffle_options must be a boolean.")
+        to_save["shuffle_options"] = val
 
     if "exam_question_count" in updates:
         val = updates["exam_question_count"]
