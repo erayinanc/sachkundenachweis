@@ -18,6 +18,27 @@ What it does automatically:
 
 ---
 
+## Android App (`.apk` — 100% Offline)
+
+An offline standalone Android app lives in `android/` (Kotlin WebView shell bundling all 197 bilingual EN/DE questions, all 7 dog illustrations, `localStorage` persistence, bookmarks, failed-question remediation, and JSON backup/restore — requires **zero** permissions, not even Internet!).
+
+### Downloading the Pre-Built `.apk`
+Every push to `main` automatically builds `sachkunde-nrw.apk` via GitHub Actions (`.github/workflows/build-apk.yml`):
+1. Open the repository's **Actions** tab on GitHub → click the latest **Build Android APK** run.
+2. Download the **`sachkunde-nrw-apk`** artifact and unzip `sachkunde-nrw.apk`.
+3. Transfer or download `sachkunde-nrw.apk` on your Android phone and tap it to install (enable *Install unknown apps* if prompted).
+
+> **Tip — GitHub Releases:** Whenever you publish a GitHub Release (e.g., `v1.0.0`), the workflow automatically attaches `sachkunde-nrw.apk` directly to the Release page for direct 1-tap phone downloads (no zip needed).
+
+### Syncing Changes into the Android Bundle
+If you ever update `data/questions.json`, `static/css/styles.css`, or the 7 illustrations, sync them into `android/app/src/main/assets/www/` before pushing:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\sync_android_assets.py
+```
+
+---
+
 ## Features
 
 - **Bilingual EN / DE Questions & Answers**: Displays the official German question and every German answer option directly underneath the English text in smaller, softer gray font.

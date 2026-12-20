@@ -5,3 +5,8 @@ __pycache__/
 data/sachkunde.db
 data/sachkunde.db-shm
 data/sachkunde.db-wal
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+dist/
