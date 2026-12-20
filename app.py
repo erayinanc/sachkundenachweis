@@ -13,9 +13,15 @@ import webbrowser
 from sachkunde import create_app
 
 
+def _local_client_host(host: str) -> str:
+    """Return a connectable local address when binding to wildcard interfaces."""
+    return "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+
+
 def _is_sachkunde_running(host: str, port: int) -> bool:
     """Return True if an instance of this app is already responding on host:port."""
-    url = f"http://{host}:{port}/api/dashboard"
+    client_host = _local_client_host(host)
+    url = f"http://{client_host}:{port}/api/dashboard"
     try:
         with urllib.request.urlopen(url, timeout=0.6) as resp:
             if resp.status == 200:
@@ -27,9 +33,10 @@ def _is_sachkunde_running(host: str, port: int) -> bool:
 
 
 def _is_port_in_use(host: str, port: int) -> bool:
+    client_host = _local_client_host(host)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(0.3)
-        return sock.connect_ex((host, port)) == 0
+        return sock.connect_ex((client_host, port)) == 0
 
 
 def _pick_available_port(host: str, preferred_port: int, max_tries: int = 20) -> int:
@@ -54,9 +61,11 @@ def main() -> None:
     parser.add_argument("--debug", action="store_true", help="Enable Flask debug mode")
     args = parser.parse_args()
 
+    client_host = _local_client_host(args.host)
+
     # If our app is already running on the requested port, just open the browser cleanly.
     if _is_sachkunde_running(args.host, args.port):
-        url = f"http://{args.host}:{args.port}"
+        url = f"http://{client_host}:{args.port}"
         print(f"Sachkunde NRW is already running at {url}")
         if not args.no_browser:
             print("Opening in your default browser...")
@@ -68,7 +77,7 @@ def main() -> None:
         print(f"Port {args.port} is busy; starting on port {port} instead.")
 
     app = create_app()
-    url = f"http://{args.host}:{port}"
+    url = f"http://{client_host}:{port}"
 
     print("=" * 60)
     print("  NRW Sachkundenachweis Study App (EN / DE)")

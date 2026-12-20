@@ -11,6 +11,8 @@
     currentProgress: null,
     selectedOptions: new Set(),
     submitted: false,
+    submitting: false,
+    loadingNext: false,
     recentIds: [],
     imageCacheBust: Date.now(),
   };
@@ -210,7 +212,10 @@
 
   // ==================== STUDY QUIZ ====================
   async function loadNextQuestion() {
+    if (state.loadingNext) return;
+    state.loadingNext = true;
     state.submitted = false;
+    state.submitting = false;
     state.selectedOptions.clear();
     $("q-feedback").classList.add("is-hidden");
     $("btn-check-answer").classList.remove("is-hidden");
@@ -225,6 +230,8 @@
       renderStudyState(data);
     } catch (err) {
       console.error("Failed to fetch next question:", err);
+    } finally {
+      state.loadingNext = false;
     }
   }
 
@@ -438,7 +445,7 @@
   }
 
   function toggleOption(letter) {
-    if (state.submitted || !state.currentQuestion) return;
+    if (state.submitted || state.submitting || !state.currentQuestion) return;
     if (!(letter in state.currentQuestion.options)) return;
 
     if (state.selectedOptions.has(letter)) {
@@ -458,10 +465,11 @@
   }
 
   async function submitCurrentAnswer() {
-    if (state.submitted || !state.currentQuestion || state.selectedOptions.size === 0) {
+    if (state.submitted || state.submitting || !state.currentQuestion || state.selectedOptions.size === 0) {
       return;
     }
 
+    state.submitting = true;
     const btnCheck = $("btn-check-answer");
     btnCheck.disabled = true;
 
@@ -486,6 +494,8 @@
     } catch (err) {
       btnCheck.disabled = false;
       alert(err.message);
+    } finally {
+      state.submitting = false;
     }
   }
 
@@ -897,9 +907,14 @@
         ["modal-pdf", "modal-reset", "modal-lightbox"].forEach(closeModal);
         return;
       }
+      const anyModalOpen = ["modal-pdf", "modal-reset", "modal-lightbox"].some(
+        (id) => !$(id).classList.contains("is-hidden")
+      );
+      if (anyModalOpen) return;
       if (state.view !== "study" || !state.currentQuestion) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const activeTag = document.activeElement?.tagName;
+      const activeEl = document.activeElement;
+      const activeTag = activeEl?.tagName;
       if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
 
       const lower = e.key.toLowerCase();
@@ -916,16 +931,25 @@
         d: "D", "4": "D",
       };
       const letter = keyMap[lower];
-      if (letter && !state.submitted) {
+      if (letter && !state.submitted && !state.submitting) {
         e.preventDefault();
         toggleOption(letter);
         return;
       }
       if (e.key === "Enter") {
-        if (!state.submitted && state.selectedOptions.size > 0) {
+        // Don't hijack Enter when focused on toolbar/nav/bookmark buttons.
+        if (
+          activeTag === "BUTTON" &&
+          !activeEl.classList.contains("option-btn") &&
+          activeEl.id !== "btn-check-answer" &&
+          activeEl.id !== "btn-next-question"
+        ) {
+          return;
+        }
+        if (!state.submitted && !state.submitting && state.selectedOptions.size > 0) {
           e.preventDefault();
           submitCurrentAnswer();
-        } else if (state.submitted) {
+        } else if (state.submitted && !state.loadingNext) {
           e.preventDefault();
           loadNextQuestion();
         }

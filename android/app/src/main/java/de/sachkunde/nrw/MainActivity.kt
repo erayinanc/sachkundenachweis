@@ -100,10 +100,8 @@ class MainActivity : AppCompatActivity() {
             },
         )
 
-        if (savedInstanceState == null) {
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/www/index.html")
-        } else {
-            webView.restoreState(savedInstanceState)
         }
     }
 

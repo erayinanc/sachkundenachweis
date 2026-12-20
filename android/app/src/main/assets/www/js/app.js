@@ -11,6 +11,8 @@
     currentProgress: null,
     selectedOptions: new Set(),
     submitted: false,
+    submitting: false,
+    loadingNext: false,
     recentIds: [],
   };
 
@@ -193,7 +195,10 @@
 
   // ==================== STUDY QUIZ ====================
   async function loadNextQuestion() {
+    if (state.loadingNext) return;
+    state.loadingNext = true;
     state.submitted = false;
+    state.submitting = false;
     state.selectedOptions.clear();
     $("q-feedback").classList.add("is-hidden");
     $("btn-check-answer").classList.remove("is-hidden");
@@ -208,6 +213,8 @@
       renderStudyState(data);
     } catch (err) {
       console.error("Failed to fetch next question:", err);
+    } finally {
+      state.loadingNext = false;
     }
   }
 
@@ -392,7 +399,7 @@
   }
 
   function toggleOption(letter) {
-    if (state.submitted || !state.currentQuestion) return;
+    if (state.submitted || state.submitting || !state.currentQuestion) return;
     if (!(letter in state.currentQuestion.options)) return;
 
     if (state.selectedOptions.has(letter)) {
@@ -412,23 +419,35 @@
   }
 
   async function submitCurrentAnswer() {
-    if (state.submitted || !state.currentQuestion || state.selectedOptions.size === 0) return;
+    if (state.submitted || state.submitting || !state.currentQuestion || state.selectedOptions.size === 0) {
+      return;
+    }
 
-    $("btn-check-answer").disabled = true;
-    const result = await apiFetch("/api/study/answer", {
-      method: "POST",
-      body: JSON.stringify({
-        question_id: state.currentQuestion.id,
-        selected: Array.from(state.selectedOptions).sort(),
-      }),
-    });
+    state.submitting = true;
+    const btnCheck = $("btn-check-answer");
+    btnCheck.disabled = true;
 
-    state.submitted = true;
-    state.currentProgress = result.progress;
-    state.recentIds.push(state.currentQuestion.id);
-    if (state.recentIds.length > 8) state.recentIds.shift();
+    try {
+      const result = await apiFetch("/api/study/answer", {
+        method: "POST",
+        body: JSON.stringify({
+          question_id: state.currentQuestion.id,
+          selected: Array.from(state.selectedOptions).sort(),
+        }),
+      });
 
-    renderAnswerFeedback(result);
+      state.submitted = true;
+      state.currentProgress = result.progress;
+      state.recentIds.push(state.currentQuestion.id);
+      if (state.recentIds.length > 8) state.recentIds.shift();
+
+      renderAnswerFeedback(result);
+    } catch (err) {
+      btnCheck.disabled = false;
+      console.error("Failed to submit answer:", err);
+    } finally {
+      state.submitting = false;
+    }
   }
 
   function renderAnswerFeedback(result) {

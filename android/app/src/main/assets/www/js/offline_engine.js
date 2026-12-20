@@ -51,12 +51,13 @@
     const base = defaultProgress();
     const stored = map[String(qid)];
     if (!stored || typeof stored !== "object") return base;
+    const streak = Math.max(0, Number(stored.consecutive_correct) || 0);
     return {
-      consecutive_correct: Number(stored.consecutive_correct) || 0,
-      total_attempts: Number(stored.total_attempts) || 0,
-      total_correct: Number(stored.total_correct) || 0,
-      total_wrong: Number(stored.total_wrong) || 0,
-      needs_remediation: Boolean(stored.needs_remediation),
+      consecutive_correct: streak,
+      total_attempts: Math.max(0, Number(stored.total_attempts) || 0),
+      total_correct: Math.max(0, Number(stored.total_correct) || 0),
+      total_wrong: Math.max(0, Number(stored.total_wrong) || 0),
+      needs_remediation: streak >= MASTERY_STREAK_TARGET ? false : Boolean(stored.needs_remediation),
       last_result: stored.last_result || null,
       last_answered_at: stored.last_answered_at || null,
       mastered_at: stored.mastered_at || null,

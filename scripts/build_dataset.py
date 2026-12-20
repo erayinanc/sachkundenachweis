@@ -80,6 +80,11 @@ def main() -> int:
     print(f"Cropped {len(imgs)} dog-expression illustrations to {out_imgs}:")
     for item in imgs:
         print(f"  Q{item['question_id']:>2}: {item['filename']} ({item['width']}x{item['height']})")
+
+    if (ROOT / "android").is_dir():
+        from scripts.sync_android_assets import sync_assets
+
+        sync_assets(check_only=False)
     return 0
 
 

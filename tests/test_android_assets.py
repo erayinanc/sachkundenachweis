@@ -20,6 +20,7 @@ def test_android_project_structure_complete():
         ANDROID / "build.gradle.kts",
         ANDROID / "gradle.properties",
         ANDROID / "app" / "build.gradle.kts",
+        ANDROID / "app" / "debug.keystore",
         ANDROID / "app" / "src" / "main" / "AndroidManifest.xml",
         ANDROID / "app" / "src" / "main" / "java" / "de" / "sachkunde" / "nrw" / "MainActivity.kt",
         ANDROID / "app" / "src" / "main" / "assets" / "www" / "index.html",

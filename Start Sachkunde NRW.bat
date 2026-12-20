@@ -7,8 +7,11 @@ set "VENV_PY=%~dp0.venv\Scripts\python.exe"
 
 if not exist "%VENV_PY%" (
     echo [Setup] First-time launch detected - creating Python virtual environment...
-    python -m venv "%~dp0.venv"
+    python -m venv "%~dp0.venv" 2>nul
     if errorlevel 1 (
+        py -3 -m venv "%~dp0.venv" 2>nul
+    )
+    if not exist "%VENV_PY%" (
         echo.
         echo [Error] Python 3 was not found on PATH.
         echo Please install Python 3.10+ from Microsoft Store or https://www.python.org/
