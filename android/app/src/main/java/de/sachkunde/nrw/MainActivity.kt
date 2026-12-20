@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -19,7 +20,36 @@ import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var container: FrameLayout
     private lateinit var webView: WebView
+
+    private inner class ThemeBridge {
+        @JavascriptInterface
+        fun setDark(isDark: Boolean) {
+            runOnUiThread {
+                applySystemBarTheme(isDark)
+            }
+        }
+    }
+
+    private fun applySystemBarTheme(isDark: Boolean) {
+        if (isDark) {
+            val darkBar = Color.parseColor("#0F172A")
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(darkBar),
+                navigationBarStyle = SystemBarStyle.dark(darkBar),
+            )
+            container.setBackgroundColor(darkBar)
+            webView.setBackgroundColor(Color.parseColor("#0B1120"))
+        } else {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
+                navigationBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
+            )
+            container.setBackgroundColor(Color.WHITE)
+            webView.setBackgroundColor(Color.parseColor("#F6F8FA"))
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +60,7 @@ class MainActivity : AppCompatActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
         )
 
-        val container = FrameLayout(this).apply {
+        container = FrameLayout(this).apply {
             setBackgroundColor(Color.WHITE)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -55,6 +85,8 @@ class MainActivity : AppCompatActivity() {
             settings.builtInZoomControls = false
             settings.displayZoomControls = false
             overScrollMode = WebView.OVER_SCROLL_NEVER
+
+            addJavascriptInterface(ThemeBridge(), "AndroidTheme")
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(

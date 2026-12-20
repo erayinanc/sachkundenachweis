@@ -17,6 +17,52 @@
     imageCacheBust: Date.now(),
   };
 
+  const examState = {
+    active: false,
+    grading: false,
+    questions: [],
+    answers: {},
+    index: 0,
+    durationSeconds: 1200,
+    remainingSeconds: 1200,
+    timerId: null,
+    results: null,
+    reviewFilter: "all",
+  };
+
+  // ==================== THEME CONTROLLER ====================
+  function getPreferredTheme() {
+    try {
+      const saved = localStorage.getItem("sachkunde_theme");
+      if (saved === "dark" || saved === "light") return saved;
+    } catch (_e) {}
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  }
+
+  function applyTheme(theme) {
+    const isDark = theme === "dark";
+    if (isDark) {
+      document.documentElement.dataset.theme = "dark";
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    const icon = $("theme-toggle-icon");
+    if (icon) icon.textContent = isDark ? "☀️" : "🌙";
+    try {
+      localStorage.setItem("sachkunde_theme", theme);
+    } catch (_e) {}
+    if (window.AndroidTheme && typeof window.AndroidTheme.setDark === "function") {
+      window.AndroidTheme.setDark(isDark);
+    }
+  }
+
+  function toggleTheme() {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    applyTheme(isDark ? "light" : "dark");
+  }
+
   // ==================== DOM HELPERS ====================
   const $ = (id) => document.getElementById(id);
 
@@ -77,6 +123,8 @@
       loadFailedList();
     } else if (viewName === "saved") {
       loadSavedList();
+    } else if (viewName === "exam") {
+      renderExamView();
     }
   }
 
@@ -685,7 +733,7 @@
 
   // ==================== FAILED QUESTIONS VIEW ====================
   async function loadFailedList() {
-    document.querySelectorAll(".filter-pill").forEach((pill) => {
+    document.querySelectorAll(".filter-pill[data-scope]").forEach((pill) => {
       pill.classList.toggle("is-active", pill.dataset.scope === state.failedScope);
     });
 
@@ -768,6 +816,364 @@
     });
   }
 
+  // ==================== MOCK EXAM (30 Q · 20 MIN) ====================
+  function formatTimeMMSS(totalSeconds) {
+    const clamped = Math.max(0, Math.floor(totalSeconds));
+    const m = Math.floor(clamped / 60);
+    const s = clamped % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function stopExamTimer() {
+    if (examState.timerId !== null) {
+      clearInterval(examState.timerId);
+      examState.timerId = null;
+    }
+  }
+
+  function renderExamView() {
+    $("exam-intro").classList.toggle("is-hidden", examState.active || Boolean(examState.results));
+    $("exam-active").classList.toggle("is-hidden", !examState.active);
+    $("exam-results").classList.toggle("is-hidden", examState.active || !examState.results);
+  }
+
+  function updateExamTimerUI() {
+    const pill = $("exam-timer");
+    pill.textContent = `⏱ ${formatTimeMMSS(examState.remainingSeconds)}`;
+    pill.classList.remove("is-warning", "is-danger");
+    if (examState.remainingSeconds <= 60) {
+      pill.classList.add("is-danger");
+    } else if (examState.remainingSeconds <= 180) {
+      pill.classList.add("is-warning");
+    }
+  }
+
+  async function startMockExam() {
+    stopExamTimer();
+    examState.grading = false;
+    examState.results = null;
+    try {
+      const data = await apiFetch("/api/exam/start?count=30");
+      examState.questions = data.questions || [];
+      examState.answers = {};
+      examState.index = 0;
+      examState.durationSeconds = data.duration_seconds || 1200;
+      examState.remainingSeconds = examState.durationSeconds;
+      examState.active = true;
+      examState.reviewFilter = "all";
+
+      renderExamView();
+      updateExamTimerUI();
+      renderExamQuestion();
+
+      examState.timerId = setInterval(() => {
+        examState.remainingSeconds -= 1;
+        updateExamTimerUI();
+        if (examState.remainingSeconds <= 0) {
+          stopExamTimer();
+          finishMockExam(true);
+        }
+      }, 1000);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  function countExamAnswered() {
+    let n = 0;
+    for (const q of examState.questions) {
+      const set = examState.answers[q.id];
+      if (set && set.size > 0) n += 1;
+    }
+    return n;
+  }
+
+  function renderExamNavStrip() {
+    const strip = $("exam-nav-strip");
+    strip.innerHTML = examState.questions
+      .map((q, idx) => {
+        const answered = examState.answers[q.id] && examState.answers[q.id].size > 0;
+        const cls = [
+          "exam-num-btn",
+          answered ? "is-answered" : "",
+          idx === examState.index ? "is-current" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return `<button class="${cls}" type="button" data-exam-idx="${idx}">${idx + 1}</button>`;
+      })
+      .join("");
+
+    strip.querySelectorAll(".exam-num-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        examState.index = Number(btn.dataset.examIdx);
+        renderExamQuestion();
+      });
+    });
+  }
+
+  function renderExamQuestion() {
+    const q = examState.questions[examState.index];
+    if (!q) return;
+
+    const total = examState.questions.length;
+    const answered = countExamAnswered();
+    $("exam-progress-text").textContent = `Question ${examState.index + 1} of ${total} · ${answered} answered`;
+    $("exam-cat-chip").textContent = `${q.category_num}. ${q.category_name}`;
+    $("exam-qid-chip").textContent = `Question #${q.id}`;
+    $("exam-index-chip").textContent = `${examState.index + 1} / ${total}`;
+    $("exam-q-text").textContent = q.question_text;
+
+    const qDeEl = $("exam-q-text-de");
+    if (q.question_text_de) {
+      qDeEl.textContent = q.question_text_de;
+      qDeEl.classList.remove("is-hidden");
+    } else {
+      qDeEl.textContent = "";
+      qDeEl.classList.add("is-hidden");
+    }
+
+    const imgWrap = $("exam-img-wrap");
+    const imgEl = $("exam-img");
+    if (q.image_filename && q.image_available) {
+      imgWrap.classList.remove("is-hidden");
+      imgEl.src = `${q.image_url}?v=${state.imageCacheBust}`;
+    } else {
+      imgWrap.classList.add("is-hidden");
+      imgEl.removeAttribute("src");
+    }
+
+    const selectedSet = examState.answers[q.id] || new Set();
+    const letters = Object.keys(q.options).sort();
+    const optsDe = q.options_de || {};
+    const optionsEl = $("exam-options");
+    optionsEl.innerHTML = letters
+      .map((letter) => {
+        const isSel = selectedSet.has(letter);
+        const deLine = optsDe[letter]
+          ? `<span class="opt-de">${escapeHtml(optsDe[letter])}</span>`
+          : "";
+        return `
+          <button class="option-btn ${isSel ? "is-selected" : ""}" type="button" data-letter="${letter}" aria-pressed="${isSel}">
+            <span class="opt-check" aria-hidden="true">✓</span>
+            <span class="opt-letter">${letter}.</span>
+            <span class="opt-body">
+              <span class="opt-en">${escapeHtml(q.options[letter])}</span>
+              ${deLine}
+            </span>
+          </button>
+        `;
+      })
+      .join("");
+
+    optionsEl.querySelectorAll(".option-btn").forEach((btn) => {
+      btn.addEventListener("click", () => toggleExamOption(btn.dataset.letter));
+    });
+
+    $("btn-exam-prev").disabled = examState.index === 0;
+    $("btn-exam-next").textContent =
+      examState.index === total - 1 ? "Finish & Grade ✓" : "Next →";
+
+    renderExamNavStrip();
+  }
+
+  function toggleExamOption(letter) {
+    const q = examState.questions[examState.index];
+    if (!q || !(letter in q.options)) return;
+    if (!examState.answers[q.id]) {
+      examState.answers[q.id] = new Set();
+    }
+    const set = examState.answers[q.id];
+    if (set.has(letter)) {
+      set.delete(letter);
+    } else {
+      set.add(letter);
+    }
+    renderExamQuestion();
+  }
+
+  async function finishMockExam(timedOut = false) {
+    if (!examState.active || examState.grading) return;
+    const unanswered = examState.questions.length - countExamAnswered();
+    if (!timedOut && unanswered > 0) {
+      const ok = window.confirm(
+        `You have ${pluralize(unanswered, "unanswered question")}. Submit and grade the exam now?`
+      );
+      if (!ok) return;
+    }
+
+    stopExamTimer();
+    examState.grading = true;
+    const elapsed = examState.durationSeconds - Math.max(0, examState.remainingSeconds);
+
+    const answersPayload = {};
+    for (const q of examState.questions) {
+      const set = examState.answers[q.id];
+      if (set && set.size > 0) {
+        answersPayload[String(q.id)] = Array.from(set).sort();
+      }
+    }
+
+    try {
+      const results = await apiFetch("/api/exam/grade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question_ids: examState.questions.map((q) => q.id),
+          answers: answersPayload,
+        }),
+      });
+      results.elapsed_seconds = elapsed;
+      results.timed_out = timedOut;
+      examState.active = false;
+      examState.results = results;
+      renderExamView();
+      renderExamResults();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      examState.grading = false;
+    }
+  }
+
+  function renderExamResults() {
+    const r = examState.results;
+    if (!r) return;
+
+    const hero = $("exam-result-hero");
+    hero.className = `exam-result-hero ${r.passed ? "is-passed" : "is-failed"}`;
+    $("exam-result-badge").textContent = r.passed ? "PASSED" : "NOT PASSED";
+    $("exam-result-score").textContent = `${r.correct_count} / ${r.total_questions} (${r.score_pct}%)`;
+    const timeNote = r.timed_out
+      ? "Time expired (20:00)"
+      : `Completed in ${formatTimeMMSS(r.elapsed_seconds)}`;
+    const unansNote = r.unanswered_count > 0 ? ` · ${r.unanswered_count} unanswered` : "";
+    $("exam-result-meta").textContent =
+      `${timeNote} · Pass mark: ${r.pass_threshold}/${r.total_questions}${unansNote}`;
+
+    $("exam-filter-all-count").textContent = String(r.total_questions);
+    $("exam-filter-wrong-count").textContent = String(r.wrong_count);
+
+    document.querySelectorAll("[data-exam-filter]").forEach((pill) => {
+      pill.classList.toggle("is-active", pill.dataset.examFilter === examState.reviewFilter);
+    });
+
+    const items =
+      examState.reviewFilter === "wrong"
+        ? r.items.filter((it) => !it.is_correct)
+        : r.items;
+
+    const listEl = $("exam-review-list");
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="card empty-state"><div class="empty-icon">✓</div><h2>Perfect score!</h2><p>You answered every question in this mock exam correctly.</p></div>`;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((item, idx) => {
+        const q = item.question;
+        const selectedSet = new Set(item.selected);
+        const correctSet = new Set(q.correct_answers);
+        const statusBadge = item.is_correct
+          ? `<span class="badge-pass">✓ Correct</span>`
+          : item.is_unanswered
+          ? `<span class="badge-miss">Unanswered</span>`
+          : `<span class="badge-miss">✕ Incorrect</span>`;
+        const qDeHtml = q.question_text_de
+          ? `<p class="failed-q-text-de">${escapeHtml(q.question_text_de)}</p>`
+          : "";
+        const imgHtml =
+          q.image_filename && q.image_available
+            ? `<img class="failed-thumb" src="${q.image_url}?v=${state.imageCacheBust}" alt="Question ${q.id} illustration" />`
+            : "";
+
+        const optsDe = q.options_de || {};
+        const optsHtml = Object.keys(q.options)
+          .sort()
+          .map((letter) => {
+            const isRight = correctSet.has(letter);
+            const isPicked = selectedSet.has(letter);
+            let cls = "review-opt";
+            let sym = "•";
+            if (isRight && isPicked) {
+              cls += " is-correct";
+              sym = "✓";
+            } else if (isRight && !isPicked) {
+              cls += " is-missed-pick";
+              sym = "✓";
+            } else if (!isRight && isPicked) {
+              cls += " is-wrong-pick";
+              sym = "✕";
+            }
+            const deLine = optsDe[letter]
+              ? `<span class="review-opt-de">${escapeHtml(optsDe[letter])}</span>`
+              : "";
+            return `
+              <div class="${cls}">
+                <span>${sym}</span>
+                <span class="review-opt-text">
+                  <span><strong>${letter}.</strong> ${escapeHtml(q.options[letter])}</span>
+                  ${deLine}
+                </span>
+              </div>
+            `;
+          })
+          .join("");
+
+        const savedClass = item.is_bookmarked ? "is-bookmarked" : "";
+        const savedLabel = item.is_bookmarked ? "Saved" : "Save";
+
+        return `
+          <article class="failed-card">
+            <div class="failed-card-top">
+              <div class="q-meta-left">
+                <span class="q-cat-chip">${q.category_num}. ${escapeHtml(q.category_name)}</span>
+                <span class="q-id-chip">Question #${q.id}</span>
+              </div>
+              <div class="failed-badges">
+                ${statusBadge}
+                <button class="bookmark-btn btn-exam-bookmark ${savedClass}" type="button"
+                        data-qid="${q.id}" aria-pressed="${Boolean(item.is_bookmarked)}">
+                  ${bookmarkSvg()}
+                  <span>${savedLabel}</span>
+                </button>
+              </div>
+            </div>
+            <p class="failed-q-text">${idx + 1}. ${escapeHtml(q.question_text)}</p>
+            ${qDeHtml}
+            ${imgHtml}
+            <div>${optsHtml}</div>
+          </article>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll(".btn-exam-bookmark").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const qid = Number(btn.dataset.qid);
+        btn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/bookmarks/${qid}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          updateNavBadges(undefined, res.bookmarked_count);
+          btn.classList.toggle("is-bookmarked", res.is_bookmarked);
+          btn.setAttribute("aria-pressed", String(res.is_bookmarked));
+          btn.querySelector("span").textContent = res.is_bookmarked ? "Saved" : "Save";
+          const targetItem = examState.results.items.find((it) => it.question.id === qid);
+          if (targetItem) targetItem.is_bookmarked = res.is_bookmarked;
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
   // ==================== MODALS (PDF IMPORT, RESET, LIGHTBOX) ====================
   function openModal(id) {
     $(id).classList.remove("is-hidden");
@@ -835,6 +1241,7 @@
   // ==================== EVENT LISTENERS ====================
   function bindEvents() {
     $("brand-home").addEventListener("click", () => switchView("dashboard"));
+    $("btn-theme-toggle").addEventListener("click", toggleTheme);
 
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -849,6 +1256,7 @@
 
     // Dashboard actions
     $("btn-start-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
+    $("btn-start-exam-hero").addEventListener("click", () => switchView("exam"));
     $("btn-start-failed-hero").addEventListener("click", () => switchView("study", { mode: "failed" }));
     $("btn-open-saved-hero").addEventListener("click", () => switchView("saved"));
     $("kpi-failed-card").addEventListener("click", () => switchView("failed", { scope: "active" }));
@@ -882,10 +1290,42 @@
     $("btn-drill-saved").addEventListener("click", () => switchView("study", { mode: "bookmarked" }));
     $("btn-saved-to-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
 
-    document.querySelectorAll(".filter-pill").forEach((pill) => {
+    document.querySelectorAll(".filter-pill[data-scope]").forEach((pill) => {
       pill.addEventListener("click", () => {
         state.failedScope = pill.dataset.scope;
         loadFailedList();
+      });
+    });
+
+    // Mock Exam actions
+    $("btn-exam-begin").addEventListener("click", startMockExam);
+    $("btn-exam-retry").addEventListener("click", startMockExam);
+    $("btn-exam-to-dash").addEventListener("click", () => switchView("dashboard"));
+    $("btn-exam-finish").addEventListener("click", () => finishMockExam(false));
+    $("btn-exam-prev").addEventListener("click", () => {
+      if (examState.index > 0) {
+        examState.index -= 1;
+        renderExamQuestion();
+      }
+    });
+    $("btn-exam-next").addEventListener("click", () => {
+      if (examState.index < examState.questions.length - 1) {
+        examState.index += 1;
+        renderExamQuestion();
+      } else {
+        finishMockExam(false);
+      }
+    });
+    $("exam-img").addEventListener("click", () => {
+      if ($("exam-img").src) {
+        $("lightbox-img").src = $("exam-img").src;
+        openModal("modal-lightbox");
+      }
+    });
+    document.querySelectorAll("[data-exam-filter]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        examState.reviewFilter = pill.dataset.examFilter;
+        renderExamResults();
       });
     });
 
@@ -958,6 +1398,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    applyTheme(getPreferredTheme());
     bindEvents();
     loadDashboard();
   });

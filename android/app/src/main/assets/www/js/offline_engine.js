@@ -9,6 +9,9 @@
   const WEIGHT_UNSEEN = 2;
   const DEFAULT_COOLDOWN = 3;
   const PICTURE_IDS = [6, 16, 26, 46, 56, 65, 75];
+  const MOCK_EXAM_QUESTION_COUNT = 30;
+  const MOCK_EXAM_DURATION_SECONDS = 20 * 60;
+  const MOCK_EXAM_PASS_RATIO = 0.8;
 
   let questionsCache = null;
   let questionsById = null;
@@ -539,6 +542,83 @@
     return getDashboard();
   }
 
+  function startMockExam(count = MOCK_EXAM_QUESTION_COUNT) {
+    const sampleSize = Math.min(Math.max(1, Number(count) || MOCK_EXAM_QUESTION_COUNT), questionsCache.length);
+    const pool = [...questionsCache];
+    // Fisher-Yates shuffle
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const chosen = pool.slice(0, sampleSize);
+    const passThreshold = Math.max(1, Math.round(sampleSize * MOCK_EXAM_PASS_RATIO));
+    return {
+      total_questions: sampleSize,
+      duration_seconds: MOCK_EXAM_DURATION_SECONDS,
+      pass_threshold: passThreshold,
+      questions: chosen.map((q) => formatQuestion(q, false)),
+    };
+  }
+
+  function gradeMockExam(questionIds, answersMap) {
+    if (!Array.isArray(questionIds) || questionIds.length === 0) {
+      throw new Error("question_ids must not be empty.");
+    }
+    const map = loadProgressMap();
+    const answers = answersMap && typeof answersMap === "object" ? answersMap : {};
+    const items = [];
+    let correctCount = 0;
+    let unansweredCount = 0;
+
+    for (const rawId of questionIds) {
+      const qid = Number(rawId);
+      const q = questionsById.get(qid);
+      if (!q) throw new Error(`Question ${qid} not found`);
+
+      const qFormatted = formatQuestion(q, true);
+      const rawSel = answers[String(qid)] || [];
+      const selected = Array.from(
+        new Set(
+          (Array.isArray(rawSel) ? rawSel : [])
+            .map((s) => String(s).trim().toUpperCase())
+            .filter((s) => s in q.options)
+        )
+      ).sort();
+
+      const correct = qFormatted.correct_answers;
+      const isUnanswered = selected.length === 0;
+      const isCorrect =
+        !isUnanswered &&
+        selected.length === correct.length &&
+        selected.every((v, idx) => v === correct[idx]);
+
+      if (isUnanswered) unansweredCount += 1;
+      if (isCorrect) correctCount += 1;
+
+      const prog = getProgressFor(map, qid);
+      items.push({
+        question: qFormatted,
+        selected,
+        is_correct: isCorrect,
+        is_unanswered: isUnanswered,
+        is_bookmarked: prog.is_bookmarked,
+      });
+    }
+
+    const total = items.length;
+    const passThreshold = Math.max(1, Math.round(total * MOCK_EXAM_PASS_RATIO));
+    return {
+      total_questions: total,
+      correct_count: correctCount,
+      wrong_count: total - correctCount,
+      unanswered_count: unansweredCount,
+      pass_threshold: passThreshold,
+      score_pct: total ? Math.round((correctCount / total) * 1000) / 10 : 0,
+      passed: correctCount >= passThreshold,
+      items,
+    };
+  }
+
   async function handle(url, options = {}) {
     await ensureLoaded();
     const method = (options.method || "GET").toUpperCase();
@@ -579,6 +659,16 @@
       const body = JSON.parse(options.body || "{}");
       const explicit = typeof body.bookmarked === "boolean" ? body.bookmarked : undefined;
       return toggleBookmark(qid, explicit);
+    }
+
+    if (method === "GET" && path === "/api/exam/start") {
+      const count = Number(parsedUrl.searchParams.get("count")) || MOCK_EXAM_QUESTION_COUNT;
+      return startMockExam(count);
+    }
+
+    if (method === "POST" && path === "/api/exam/grade") {
+      const body = JSON.parse(options.body || "{}");
+      return gradeMockExam(body.question_ids, body.answers);
     }
 
     if (method === "POST" && path === "/api/progress/reset") {

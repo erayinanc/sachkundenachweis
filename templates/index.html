@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sachkunde NRW — Dog Owner Exam Trainer</title>
+  <script>
+    (function(){
+      try {
+        var t = localStorage.getItem("sachkunde_theme");
+        if (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) t = "dark";
+        if (t === "dark") document.documentElement.dataset.theme = "dark";
+      } catch(e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
 </head>
 <body>
@@ -25,18 +34,24 @@
         </span>
       </button>
 
-      <nav class="nav-tabs" aria-label="Main navigation">
-        <button class="nav-tab is-active" data-view="dashboard" type="button">Dashboard</button>
-        <button class="nav-tab" data-view="study" type="button">Smart Study</button>
-        <button class="nav-tab" data-view="failed" type="button">
-          Failed
-          <span class="nav-badge is-hidden" id="nav-failed-badge">0</span>
+      <div class="topbar-right">
+        <nav class="nav-tabs" aria-label="Main navigation">
+          <button class="nav-tab is-active" data-view="dashboard" type="button">Dashboard</button>
+          <button class="nav-tab" data-view="study" type="button">Smart Study</button>
+          <button class="nav-tab" data-view="exam" type="button">Mock Exam</button>
+          <button class="nav-tab" data-view="failed" type="button">
+            Failed
+            <span class="nav-badge is-hidden" id="nav-failed-badge">0</span>
+          </button>
+          <button class="nav-tab" data-view="saved" type="button">
+            Saved
+            <span class="nav-badge nav-badge-amber is-hidden" id="nav-saved-badge">0</span>
+          </button>
+        </nav>
+        <button class="theme-toggle-btn" id="btn-theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light theme">
+          <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
         </button>
-        <button class="nav-tab" data-view="saved" type="button">
-          Saved
-          <span class="nav-badge nav-badge-amber is-hidden" id="nav-saved-badge">0</span>
-        </button>
-      </nav>
+      </div>
     </div>
   </header>
 
@@ -75,6 +90,9 @@
           <div class="hero-actions">
             <button class="btn btn-primary btn-lg" id="btn-start-smart" type="button">
               Start Smart Study
+            </button>
+            <button class="btn btn-secondary btn-lg" id="btn-start-exam-hero" type="button">
+              Mock Exam (30 Q · 20m)
             </button>
             <button class="btn btn-danger-soft btn-lg is-hidden" id="btn-start-failed-hero" type="button">
               Drill Failed (<span id="hero-failed-count">0</span>)
@@ -301,6 +319,103 @@
       </div>
 
       <div id="saved-list" class="failed-list"></div>
+    </section>
+
+    <!-- ==================== VIEW 5: MOCK EXAM (30 Q · 20 MIN) ==================== -->
+    <section id="view-exam" class="view" aria-label="Mock Exam">
+      <div id="exam-intro" class="card exam-intro-card">
+        <div class="exam-intro-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        </div>
+        <h1 class="page-title">NRW Mock Exam</h1>
+        <p class="muted-text" style="max-width: 520px; margin: 0 auto;">
+          Simulate the real Sachkundenachweis exam with random questions and a strict countdown timer. Answers are graded together at the end and won't overwrite your Smart Study streaks.
+        </p>
+        <div class="exam-rules-grid">
+          <div class="exam-rule-box">
+            <div class="exam-rule-val">30</div>
+            <div class="exam-rule-lbl">Random Questions</div>
+          </div>
+          <div class="exam-rule-box">
+            <div class="exam-rule-val">20:00</div>
+            <div class="exam-rule-lbl">Time Limit</div>
+          </div>
+          <div class="exam-rule-box">
+            <div class="exam-rule-val">24 / 30</div>
+            <div class="exam-rule-lbl">Pass Mark (80%)</div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg" id="btn-exam-begin" type="button">
+          Start Mock Exam
+        </button>
+      </div>
+
+      <div id="exam-active" class="is-hidden">
+        <div class="exam-topbar">
+          <div class="study-mode-group">
+            <span class="exam-timer-pill" id="exam-timer">⏱ 20:00</span>
+            <span class="study-remaining" id="exam-progress-text">Question 1 of 30 · 0 answered</span>
+          </div>
+          <button class="btn btn-danger-soft btn-sm" id="btn-exam-finish" type="button">
+            Finish &amp; Grade
+          </button>
+        </div>
+
+        <div id="exam-nav-strip" class="exam-nav-strip" aria-label="Question navigator"></div>
+
+        <article class="card question-card">
+          <div class="q-meta-row">
+            <div class="q-meta-left">
+              <span class="q-cat-chip" id="exam-cat-chip">Category</span>
+              <span class="q-id-chip" id="exam-qid-chip">Question #0</span>
+            </div>
+            <span class="q-id-chip" id="exam-index-chip">1 / 30</span>
+          </div>
+
+          <h2 class="q-text" id="exam-q-text"></h2>
+          <p class="q-text-de is-hidden" id="exam-q-text-de"></p>
+          <p class="q-hint">Select all correct answers — one, several, or all options may be correct.</p>
+
+          <div id="exam-img-wrap" class="q-image-wrap is-hidden">
+            <img id="exam-img" class="q-image" alt="Dog expressive behaviour illustration" />
+          </div>
+
+          <div id="exam-options" class="options-list" role="group" aria-label="Mock exam choices"></div>
+
+          <div class="exam-nav-footer">
+            <button class="btn btn-secondary" id="btn-exam-prev" type="button">← Previous</button>
+            <button class="btn btn-primary" id="btn-exam-next" type="button">Next →</button>
+          </div>
+        </article>
+      </div>
+
+      <div id="exam-results" class="is-hidden">
+        <div id="exam-result-hero" class="exam-result-hero">
+          <div>
+            <span class="exam-result-badge" id="exam-result-badge">PASSED</span>
+            <h2 class="exam-result-score" id="exam-result-score">26 / 30 (86.7%)</h2>
+            <p class="exam-result-meta" id="exam-result-meta">Completed in 11:42 · Pass mark: 24/30</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="btn-exam-retry" type="button">New Mock Exam</button>
+            <button class="btn btn-secondary" id="btn-exam-to-dash" type="button">Dashboard</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <button class="filter-pill is-active" data-exam-filter="all" type="button">
+            All Questions (<span id="exam-filter-all-count">30</span>)
+          </button>
+          <button class="filter-pill" data-exam-filter="wrong" type="button">
+            Wrong / Unanswered (<span id="exam-filter-wrong-count">0</span>)
+          </button>
+        </div>
+
+        <div id="exam-review-list" class="failed-list"></div>
+      </div>
     </section>
   </main>
 

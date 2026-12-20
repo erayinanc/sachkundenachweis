@@ -1379,3 +1379,379 @@ body {
     display: none;
   }
 }
+
+
+/* ==================== TOPBAR ACTIONS & THEME TOGGLE ==================== */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.theme-toggle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.theme-toggle-btn:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+/* ==================== MOCK EXAM VIEW ==================== */
+.exam-intro-card {
+  text-align: center;
+  padding: 2.2rem 1.75rem;
+}
+
+.exam-intro-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.9rem;
+}
+
+.exam-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  max-width: 540px;
+  margin: 1.2rem auto 1.5rem;
+}
+
+.exam-rule-box {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.6rem;
+}
+
+.exam-rule-val {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.exam-rule-lbl {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.exam-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.exam-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+
+.exam-timer-pill.is-warning {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
+.exam-timer-pill.is-danger {
+  background: var(--red-soft);
+  border-color: var(--red-border);
+  color: var(--red);
+}
+
+.exam-nav-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  margin-bottom: 1rem;
+}
+
+.exam-num-btn {
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.exam-num-btn.is-answered {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal);
+}
+
+.exam-num-btn.is-current {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+.exam-nav-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.exam-result-hero {
+  border-radius: var(--radius);
+  padding: 1.5rem 1.75rem;
+  margin-bottom: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+}
+
+.exam-result-hero.is-passed {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+}
+
+.exam-result-hero.is-failed {
+  background: var(--red-soft);
+  border-color: var(--red-border);
+}
+
+.exam-result-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  margin-bottom: 0.35rem;
+}
+
+.exam-result-hero.is-passed .exam-result-badge {
+  background: var(--teal);
+  color: #fff;
+}
+
+.exam-result-hero.is-failed .exam-result-badge {
+  background: var(--red);
+  color: #fff;
+}
+
+.exam-result-score {
+  font-size: 1.75rem;
+  font-weight: 800;
+  margin: 0 0 0.25rem;
+  letter-spacing: -0.02em;
+}
+
+.exam-result-meta {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.badge-pass {
+  background: var(--teal-soft);
+  color: var(--teal);
+  border: 1px solid var(--teal-border);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+}
+
+.review-opt.is-wrong-pick {
+  background: var(--red-soft);
+  border: 1px solid var(--red-border);
+  color: var(--red);
+  font-weight: 600;
+}
+
+.review-opt.is-missed-pick {
+  background: var(--amber-soft);
+  border: 1px dashed var(--amber-accent);
+  color: var(--amber);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .exam-rules-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== DARK THEME ==================== */
+[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-muted: #1e293b;
+  --border: #243044;
+  --border-strong: #334155;
+
+  --text: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-de: #94a3b8;
+
+  --teal: #14b8a6;
+  --teal-hover: #0d9488;
+  --teal-soft: rgba(20, 184, 166, 0.14);
+  --teal-border: rgba(45, 212, 191, 0.35);
+
+  --blue: #60a5fa;
+  --blue-soft: rgba(59, 130, 246, 0.15);
+  --blue-border: rgba(96, 165, 250, 0.35);
+
+  --amber: #fbbf24;
+  --amber-accent: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.15);
+  --amber-border: rgba(251, 191, 36, 0.35);
+
+  --red: #f87171;
+  --red-hover: #ef4444;
+  --red-soft: rgba(239, 68, 68, 0.15);
+  --red-border: rgba(248, 113, 113, 0.38);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .topbar {
+  background: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="dark"] .hero-card {
+  background: linear-gradient(135deg, #111827 0%, #0f2928 100%);
+}
+
+[data-theme="dark"] .ring-track,
+[data-theme="dark"] .stacked-bar,
+[data-theme="dark"] .seg-unseen,
+[data-theme="dark"] .cat-bar,
+[data-theme="dark"] .streak-dot {
+  stroke: #243044;
+  background: #243044;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .cat-item,
+[data-theme="dark"] .review-opt {
+  background: #162032;
+}
+
+[data-theme="dark"] .option-btn:hover:not(:disabled) {
+  border-color: #475569;
+  background: #182336;
+}
+
+[data-theme="dark"] .option-btn.is-selected {
+  background: rgba(20, 184, 166, 0.15);
+}
+
+[data-theme="dark"] .opt-check {
+  background: #0f172a;
+}
+
+[data-theme="dark"] .option-btn.state-correct-selected .opt-status-tag,
+[data-theme="dark"] .option-btn.state-wrong-selected .opt-status-tag {
+  color: #0b1120;
+}
+
+[data-theme="dark"] .option-btn.state-correct-missed .opt-status-tag {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+[data-theme="dark"] .history-banner.is-failed,
+[data-theme="dark"] .feedback-box.is-wrong,
+[data-theme="dark"] .upload-status.is-err {
+  color: #fecaca;
+}
+
+[data-theme="dark"] .history-banner.is-progress {
+  color: #bfdbfe;
+}
+
+[data-theme="dark"] .history-banner.is-mastered,
+[data-theme="dark"] .feedback-box.is-correct,
+[data-theme="dark"] .alert-teal,
+[data-theme="dark"] .upload-status.is-ok,
+[data-theme="dark"] .review-opt.is-correct {
+  color: #99f6e4;
+}
+
+[data-theme="dark"] .review-opt.is-correct .review-opt-de {
+  color: #5eead4;
+}
+
+[data-theme="dark"] .history-banner.is-warn-mastered,
+[data-theme="dark"] .alert-amber {
+  color: #fde68a;
+}
+
+[data-theme="dark"] .filter-pill.is-active {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #0b1120;
+}
+
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .exam-num-btn.is-current,
+[data-theme="dark"] .mode-pill {
+  color: #042f2e;
+}
+
+[data-theme="dark"] .btn-danger-soft:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+[data-theme="dark"] .btn-amber-soft:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.25);
+}
+
+/* Keep black-ink dog illustrations on crisp white surfaces in dark mode */
+[data-theme="dark"] .q-image-wrap,
+[data-theme="dark"] .failed-thumb,
+[data-theme="dark"] .lightbox-card {
+  background: #ffffff;
+  border-color: #334155;
+}

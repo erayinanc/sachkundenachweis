@@ -156,3 +156,32 @@ def test_bookmarks_and_german_translations_api(client):
     u = client.post("/api/bookmarks/6", json={"bookmarked": False}).get_json()
     assert u["is_bookmarked"] is False
     assert u["bookmarked_count"] == 0
+
+
+def test_mock_exam_start_and_grade_api(client):
+    # Start 30-question 20-minute mock exam without leaking correct answers
+    start = client.get("/api/exam/start?count=30").get_json()
+    assert start["total_questions"] == 30
+    assert start["duration_seconds"] == 1200
+    assert start["pass_threshold"] == 24
+    assert len(start["questions"]) == 30
+    qids = [q["id"] for q in start["questions"]]
+    assert len(set(qids)) == 30
+    assert all("correct_answers" not in q for q in start["questions"])
+
+    # Grade exam with 1 answered question and 29 unanswered
+    grade_resp = client.post(
+        "/api/exam/grade",
+        json={"question_ids": qids, "answers": {str(qids[0]): ["A"]}},
+    )
+    assert grade_resp.status_code == 200
+    graded = grade_resp.get_json()
+    assert graded["total_questions"] == 30
+    assert graded["unanswered_count"] == 29
+    assert graded["passed"] is False
+    assert len(graded["items"]) == 30
+    assert graded["items"][0]["question"]["correct_answers"]
+
+    # Smart Study progress remains untouched (0 attempts)
+    dash = client.get("/api/dashboard").get_json()["overall"]
+    assert dash["total_attempts"] == 0

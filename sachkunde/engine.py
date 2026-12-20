@@ -12,6 +12,10 @@ from typing import Any, Sequence
 MASTERY_STREAK_TARGET = 2
 PICTURE_QUESTION_IDS: tuple[int, ...] = (6, 16, 26, 46, 56, 65, 75)
 
+MOCK_EXAM_QUESTION_COUNT = 30
+MOCK_EXAM_DURATION_SECONDS = 20 * 60  # 20 minutes
+MOCK_EXAM_PASS_RATIO = 0.8  # 24 / 30 (80%)
+
 WEIGHT_FAILED = 4
 WEIGHT_IN_PROGRESS = 2
 WEIGHT_UNSEEN = 2
@@ -603,5 +607,117 @@ def get_failed_questions(
         "scope": scope,
         "active_count": active_count,
         "all_count": all_count,
+        "items": items,
+    }
+
+
+def generate_mock_exam(
+    conn: sqlite3.Connection,
+    images_dir: Path,
+    count: int = MOCK_EXAM_QUESTION_COUNT,
+    rng: random.Random | None = None,
+) -> dict[str, Any]:
+    """Sample `count` unique random questions for a timed mock exam (without answer keys)."""
+    chooser = rng if rng is not None else random.Random()
+    rows = conn.execute(
+        """
+        SELECT q.id, q.category_num, q.category_name, q.question_text, q.question_text_de,
+               q.options_json, q.options_de_json, q.correct_answers_json, q.image_filename
+        FROM questions q
+        ORDER BY q.id ASC
+        """
+    ).fetchall()
+
+    sample_size = min(max(1, int(count)), len(rows))
+    chosen_rows = chooser.sample(rows, sample_size) if rows else []
+    pass_threshold = max(1, int(round(sample_size * MOCK_EXAM_PASS_RATIO)))
+
+    return {
+        "total_questions": sample_size,
+        "duration_seconds": MOCK_EXAM_DURATION_SECONDS,
+        "pass_threshold": pass_threshold,
+        "questions": [
+            _row_to_question_dict(r, images_dir, include_answers=False)
+            for r in chosen_rows
+        ],
+    }
+
+
+def grade_mock_exam(
+    conn: sqlite3.Connection,
+    images_dir: Path,
+    question_ids: Sequence[int],
+    answers_map: dict[str, Sequence[str]],
+) -> dict[str, Any]:
+    """Grade a completed mock exam without altering Smart Study mastery streaks."""
+    clean_ids = [int(qid) for qid in question_ids]
+    if not clean_ids:
+        raise ValueError("question_ids must not be empty.")
+
+    placeholders = ",".join("?" for _ in clean_ids)
+    rows = conn.execute(
+        f"""
+        SELECT q.id, q.category_num, q.category_name, q.question_text, q.question_text_de,
+               q.options_json, q.options_de_json, q.correct_answers_json, q.image_filename,
+               p.is_bookmarked
+        FROM questions q
+        JOIN question_progress p ON q.id = p.question_id
+        WHERE q.id IN ({placeholders})
+        """,
+        clean_ids,
+    ).fetchall()
+
+    by_id = {int(r["id"]): r for r in rows}
+    items: list[dict[str, Any]] = []
+    correct_count = 0
+    unanswered_count = 0
+
+    for qid in clean_ids:
+        row = by_id.get(qid)
+        if row is None:
+            raise LookupError(f"Question {qid} not found")
+
+        q_dict = _row_to_question_dict(row, images_dir, include_answers=True)
+        valid_keys = set(q_dict["options"].keys())
+        raw_sel = answers_map.get(str(qid)) or answers_map.get(qid) or []  # type: ignore[arg-type]
+        selected = sorted(
+            {
+                str(opt).strip().upper()
+                for opt in raw_sel
+                if str(opt).strip().upper() in valid_keys
+            }
+        )
+        correct_answers = q_dict["correct_answers"]
+        is_unanswered = len(selected) == 0
+        is_correct = (not is_unanswered) and (selected == correct_answers)
+
+        if is_unanswered:
+            unanswered_count += 1
+        if is_correct:
+            correct_count += 1
+
+        items.append(
+            {
+                "question": q_dict,
+                "selected": selected,
+                "is_correct": is_correct,
+                "is_unanswered": is_unanswered,
+                "is_bookmarked": bool(row["is_bookmarked"]),
+            }
+        )
+
+    total = len(items)
+    wrong_count = total - correct_count
+    pass_threshold = max(1, int(round(total * MOCK_EXAM_PASS_RATIO)))
+    score_pct = round((correct_count / total) * 100, 1) if total else 0.0
+
+    return {
+        "total_questions": total,
+        "correct_count": correct_count,
+        "wrong_count": wrong_count,
+        "unanswered_count": unanswered_count,
+        "pass_threshold": pass_threshold,
+        "score_pct": score_pct,
+        "passed": correct_count >= pass_threshold,
         "items": items,
     }

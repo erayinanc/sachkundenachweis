@@ -18,10 +18,12 @@ from flask import (
 from .db import reset_progress
 from .engine import (
     evaluate_answer,
+    generate_mock_exam,
     get_bookmarked_questions,
     get_dashboard_stats,
     get_failed_questions,
     get_images_status,
+    grade_mock_exam,
     select_next_question,
     toggle_bookmark,
 )
@@ -155,6 +157,38 @@ def api_import_pdf():
             "images_status": get_images_status(images_dir),
         }
     )
+
+
+@bp.get("/api/exam/start")
+def api_exam_start():
+    raw_count = request.args.get("count", "30").strip()
+    count = int(raw_count) if raw_count.isdigit() else 30
+    count = max(1, min(count, 197))
+    payload = generate_mock_exam(g.db, current_app.config["IMAGES_DIR"], count=count)
+    return jsonify(payload)
+
+
+@bp.post("/api/exam/grade")
+def api_exam_grade():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Invalid JSON body."}), 400
+    question_ids = body.get("question_ids")
+    answers = body.get("answers", {})
+    if not isinstance(question_ids, list) or not all(
+        isinstance(qid, int) and not isinstance(qid, bool) for qid in question_ids
+    ):
+        return jsonify({"error": "question_ids must be a list of integers."}), 400
+    if not isinstance(answers, dict):
+        return jsonify({"error": "answers must be an object mapping question IDs to selected options."}), 400
+
+    try:
+        result = grade_mock_exam(g.db, current_app.config["IMAGES_DIR"], question_ids, answers)
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
 
 
 @bp.post("/api/progress/reset")
