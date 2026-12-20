@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/sachkunde.db
+data/sachkunde.db-shm
+data/sachkunde.db-wal

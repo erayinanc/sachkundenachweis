@@ -1,0 +1,203 @@
+"""Serverless local SQLite database management for NRW Sachkundenachweis."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_DB_PATH = BASE_DIR / "data" / "sachkunde.db"
+DEFAULT_QUESTIONS_PATH = BASE_DIR / "data" / "questions.json"
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS questions (
+    id                   INTEGER PRIMARY KEY,
+    category_num         INTEGER NOT NULL,
+    category_name        TEXT NOT NULL,
+    question_text        TEXT NOT NULL,
+    question_text_de     TEXT,
+    options_json         TEXT NOT NULL,
+    options_de_json      TEXT,
+    correct_answers_json TEXT NOT NULL,
+    image_filename       TEXT
+);
+
+CREATE TABLE IF NOT EXISTS question_progress (
+    question_id          INTEGER PRIMARY KEY REFERENCES questions(id),
+    consecutive_correct  INTEGER NOT NULL DEFAULT 0,
+    total_attempts       INTEGER NOT NULL DEFAULT 0,
+    total_correct        INTEGER NOT NULL DEFAULT 0,
+    total_wrong          INTEGER NOT NULL DEFAULT 0,
+    needs_remediation    INTEGER NOT NULL DEFAULT 0,
+    last_result          TEXT,
+    last_answered_at     TEXT,
+    mastered_at          TEXT,
+    is_bookmarked        INTEGER NOT NULL DEFAULT 0,
+    bookmarked_at        TEXT
+);
+
+CREATE TABLE IF NOT EXISTS attempt_history (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id           INTEGER NOT NULL REFERENCES questions(id),
+    selected_answers_json TEXT NOT NULL,
+    is_correct            INTEGER NOT NULL,
+    answered_at           TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_progress_remediation
+    ON question_progress(needs_remediation, consecutive_correct);
+
+CREATE INDEX IF NOT EXISTS idx_attempt_history_qid
+    ON attempt_history(question_id, answered_at);
+"""
+
+
+def get_connection(db_path: str | Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
+    """Open a configured SQLite connection."""
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA journal_mode = WAL;")
+    return conn
+
+
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    """Non-destructively add new columns/indexes to existing databases."""
+    q_cols = {
+        row["name"] for row in conn.execute("PRAGMA table_info(questions)").fetchall()
+    }
+    p_cols = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(question_progress)").fetchall()
+    }
+
+    with conn:
+        if "question_text_de" not in q_cols:
+            conn.execute("ALTER TABLE questions ADD COLUMN question_text_de TEXT")
+        if "options_de_json" not in q_cols:
+            conn.execute("ALTER TABLE questions ADD COLUMN options_de_json TEXT")
+        if "is_bookmarked" not in p_cols:
+            conn.execute(
+                "ALTER TABLE question_progress ADD COLUMN is_bookmarked INTEGER NOT NULL DEFAULT 0"
+            )
+        if "bookmarked_at" not in p_cols:
+            conn.execute(
+                "ALTER TABLE question_progress ADD COLUMN bookmarked_at TEXT"
+            )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_progress_bookmarked
+                ON question_progress(is_bookmarked, bookmarked_at)
+            """
+        )
+
+
+def seed_questions(
+    conn: sqlite3.Connection,
+    questions: list[dict[str, Any]],
+) -> int:
+    """Idempotently upsert questions (EN + DE) and ensure progress rows exist."""
+    with conn:
+        for q in questions:
+            qid = int(q["id"])
+            options_json = json.dumps(q["options"], ensure_ascii=False)
+            options_de = q.get("options_de")
+            options_de_json = (
+                json.dumps(options_de, ensure_ascii=False) if options_de else None
+            )
+            correct_json = json.dumps(sorted(q["correct_answers"]), ensure_ascii=False)
+            conn.execute(
+                """
+                INSERT INTO questions (
+                    id, category_num, category_name, question_text, question_text_de,
+                    options_json, options_de_json, correct_answers_json, image_filename
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    category_num = excluded.category_num,
+                    category_name = excluded.category_name,
+                    question_text = excluded.question_text,
+                    question_text_de = excluded.question_text_de,
+                    options_json = excluded.options_json,
+                    options_de_json = excluded.options_de_json,
+                    correct_answers_json = excluded.correct_answers_json,
+                    image_filename = excluded.image_filename
+                """,
+                (
+                    qid,
+                    int(q["category_num"]),
+                    str(q["category_name"]),
+                    str(q["question_text"]),
+                    q.get("question_text_de"),
+                    options_json,
+                    options_de_json,
+                    correct_json,
+                    q.get("image_filename"),
+                ),
+            )
+            conn.execute(
+                "INSERT OR IGNORE INTO question_progress (question_id) VALUES (?)",
+                (qid,),
+            )
+    return len(questions)
+
+
+def init_db(
+    db_path: str | Path = DEFAULT_DB_PATH,
+    questions_path: str | Path = DEFAULT_QUESTIONS_PATH,
+) -> None:
+    """Create/migrate database tables and seed questions from JSON if available."""
+    db_file = Path(db_path)
+    db_file.parent.mkdir(parents=True, exist_ok=True)
+
+    conn = get_connection(db_file)
+    try:
+        conn.executescript(SCHEMA_SQL)
+        _migrate_schema(conn)
+        q_file = Path(questions_path)
+        if q_file.exists():
+            data = json.loads(q_file.read_text(encoding="utf-8"))
+            seed_questions(conn, data)
+    finally:
+        conn.close()
+
+
+def reset_progress(
+    conn: sqlite3.Connection,
+    clear_bookmarks: bool = False,
+) -> None:
+    """Clear study progress and attempt logs while preserving questions (and optionally bookmarks)."""
+    with conn:
+        if clear_bookmarks:
+            conn.execute(
+                """
+                UPDATE question_progress
+                SET consecutive_correct = 0,
+                    total_attempts = 0,
+                    total_correct = 0,
+                    total_wrong = 0,
+                    needs_remediation = 0,
+                    last_result = NULL,
+                    last_answered_at = NULL,
+                    mastered_at = NULL,
+                    is_bookmarked = 0,
+                    bookmarked_at = NULL
+                """
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE question_progress
+                SET consecutive_correct = 0,
+                    total_attempts = 0,
+                    total_correct = 0,
+                    total_wrong = 0,
+                    needs_remediation = 0,
+                    last_result = NULL,
+                    last_answered_at = NULL,
+                    mastered_at = NULL
+                """
+            )
+        conn.execute("DELETE FROM attempt_history")

@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sachkunde NRW — Dog Owner Exam Trainer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="brand" id="brand-home" type="button" aria-label="Go to Dashboard">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+            <circle cx="7.5" cy="7.5" r="2.2" />
+            <circle cx="16.5" cy="7.5" r="2.2" />
+            <circle cx="4.5" cy="12.5" r="2" />
+            <circle cx="19.5" cy="12.5" r="2" />
+            <path d="M12 11.2c-2.9 0-5.4 2.4-5.4 5.1 0 1.8 1.3 2.9 3 2.9 1.1 0 1.7-.4 2.4-.4s1.3.4 2.4.4c1.7 0 3-1.1 3-2.9 0-2.7-2.5-5.1-5.4-5.1z" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">Sachkunde NRW</span>
+          <span class="brand-sub">197 Official Questions · EN / DE</span>
+        </span>
+      </button>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="nav-tab is-active" data-view="dashboard" type="button">Dashboard</button>
+        <button class="nav-tab" data-view="study" type="button">Smart Study</button>
+        <button class="nav-tab" data-view="failed" type="button">
+          Failed
+          <span class="nav-badge is-hidden" id="nav-failed-badge">0</span>
+        </button>
+        <button class="nav-tab" data-view="saved" type="button">
+          Saved
+          <span class="nav-badge nav-badge-amber is-hidden" id="nav-saved-badge">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="view is-active" aria-label="Progress Dashboard">
+      <div id="missing-images-banner" class="alert-banner alert-amber is-hidden">
+        <div class="alert-banner-body">
+          <strong>Picture questions need illustrations:</strong>
+          <span id="missing-images-text">Some dog-expression illustrations are not extracted yet.</span>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-open-pdf-banner" type="button">
+          Import Pictures from PDF
+        </button>
+      </div>
+
+      <div class="hero-card">
+        <div class="hero-ring-wrap">
+          <svg class="progress-ring" viewBox="0 0 140 140" width="140" height="140" aria-hidden="true">
+            <circle class="ring-track" cx="70" cy="70" r="58" />
+            <circle class="ring-fill" id="hero-ring-fill" cx="70" cy="70" r="58"
+                    stroke-dasharray="364.42" stroke-dashoffset="364.42" />
+          </svg>
+          <div class="hero-ring-label">
+            <span class="ring-pct" id="hero-readiness-pct">0%</span>
+            <span class="ring-caption">Exam Ready</span>
+          </div>
+        </div>
+
+        <div class="hero-content">
+          <div class="hero-eyebrow" id="hero-eyebrow">NRW § 11 LHundG Preparation</div>
+          <h1 class="hero-title" id="hero-title">Ready to start studying?</h1>
+          <p class="hero-subtitle" id="hero-subtitle">
+            Answer each of the 197 questions correctly <strong>twice in a row</strong> to become exam ready.
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" id="btn-start-smart" type="button">
+              Start Smart Study
+            </button>
+            <button class="btn btn-danger-soft btn-lg is-hidden" id="btn-start-failed-hero" type="button">
+              Drill Failed (<span id="hero-failed-count">0</span>)
+            </button>
+            <button class="btn btn-amber-soft btn-lg is-hidden" id="btn-open-saved-hero" type="button">
+              Saved (<span id="hero-saved-count">0</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Mastered (2/2)</div>
+          <div class="kpi-value text-teal" id="kpi-mastered">0 / 197</div>
+          <div class="kpi-meta">2 consecutive right</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">In Progress (1/2)</div>
+          <div class="kpi-value text-blue" id="kpi-in-progress">0</div>
+          <div class="kpi-meta">1 more right to master</div>
+        </div>
+        <button class="kpi-card kpi-card-clickable" id="kpi-failed-card" type="button">
+          <div class="kpi-label">Needs Retry</div>
+          <div class="kpi-value text-red" id="kpi-failed">0</div>
+          <div class="kpi-meta" id="kpi-failed-meta">0 ever missed · click to review</div>
+        </button>
+        <div class="kpi-card">
+          <div class="kpi-label">Overall Accuracy</div>
+          <div class="kpi-value" id="kpi-accuracy">—</div>
+          <div class="kpi-meta" id="kpi-attempts">0 answers submitted</div>
+        </div>
+      </div>
+
+      <div class="card distribution-card">
+        <div class="card-header-row">
+          <h2 class="section-title">Mastery Distribution</h2>
+          <span class="muted-text" id="dist-summary">0 of 197 mastered</span>
+        </div>
+        <div class="stacked-bar" aria-label="Mastery breakdown">
+          <div class="seg seg-mastered" id="seg-mastered" style="width: 0%"></div>
+          <div class="seg seg-progress" id="seg-progress" style="width: 0%"></div>
+          <div class="seg seg-failed" id="seg-failed" style="width: 0%"></div>
+          <div class="seg seg-unseen" id="seg-unseen" style="width: 100%"></div>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><i class="dot dot-mastered"></i>Mastered (<span id="leg-mastered">0</span>)</span>
+          <span class="legend-item"><i class="dot dot-progress"></i>In Progress 1/2 (<span id="leg-progress">0</span>)</span>
+          <span class="legend-item"><i class="dot dot-failed"></i>Needs Retry (<span id="leg-failed">0</span>)</span>
+          <span class="legend-item"><i class="dot dot-unseen"></i>Unseen (<span id="leg-unseen">197</span>)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <h2 class="section-title">Progress by Exam Topic (20 Categories)</h2>
+          <span class="muted-text">Mastered / Total</span>
+        </div>
+        <div class="category-grid" id="category-grid"></div>
+      </div>
+
+      <footer class="dashboard-footer">
+        <div class="footer-info">
+          Serverless local SQLite storage · Pictures status: <span id="footer-images-status">checking…</span>
+        </div>
+        <div class="footer-actions">
+          <button class="btn btn-ghost btn-sm" id="btn-open-pdf-footer" type="button">
+            Re-import PDF Pictures
+          </button>
+          <button class="btn btn-ghost-danger btn-sm" id="btn-open-reset" type="button">
+            Reset Progress
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== VIEW 2: STUDY QUIZ ==================== -->
+    <section id="view-study" class="view" aria-label="Study Quiz">
+      <div class="study-toolbar">
+        <div class="study-mode-group">
+          <span class="mode-pill" id="study-mode-pill">Smart Study</span>
+          <span class="study-remaining" id="study-remaining-text">Loading…</span>
+        </div>
+        <div class="study-toolbar-actions">
+          <button class="btn btn-secondary btn-sm is-hidden" id="btn-switch-mode" type="button">
+            Drill Failed Questions
+          </button>
+          <button class="btn btn-ghost btn-sm" id="btn-study-back-dash" type="button">
+            Dashboard
+          </button>
+        </div>
+      </div>
+
+      <div id="bonus-review-banner" class="alert-banner alert-teal is-hidden">
+        <div class="alert-banner-body">
+          <strong>Exam Ready!</strong> You have mastered all 197 questions (2/2). You are now in Bonus Review mode — feel free to keep sharpening tricky questions.
+        </div>
+      </div>
+
+      <div id="study-empty-state" class="card empty-state is-hidden">
+        <div class="empty-icon">✓</div>
+        <h2 id="study-empty-title">All failed questions cleared!</h2>
+        <p id="study-empty-text">
+          You answered every previously failed question correctly twice in a row.
+        </p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" id="btn-empty-smart" type="button">Continue Smart Study</button>
+          <button class="btn btn-secondary" id="btn-empty-dash" type="button">Back to Dashboard</button>
+        </div>
+      </div>
+
+      <article id="question-card" class="card question-card is-hidden">
+        <div class="q-meta-row">
+          <div class="q-meta-left">
+            <span class="q-cat-chip" id="q-category-chip">Category</span>
+            <span class="q-id-chip" id="q-id-chip">#0</span>
+          </div>
+          <div class="q-meta-right">
+            <button class="bookmark-btn" id="btn-bookmark-question" type="button" aria-pressed="false" title="Bookmark question to check later (Key: S)">
+              <svg class="bookmark-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span id="btn-bookmark-label">Save</span>
+            </button>
+            <div class="q-streak-dots" id="q-streak-dots" title="Mastery streak (need 2 consecutive correct)">
+              <span class="streak-dot"></span>
+              <span class="streak-dot"></span>
+              <span class="streak-label" id="q-streak-text">0 / 2</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="q-history-banner" class="history-banner is-hidden"></div>
+
+        <h2 class="q-text" id="q-text"></h2>
+        <p class="q-text-de is-hidden" id="q-text-de"></p>
+        <p class="q-hint">Select all correct answers — one, several, or all options may be correct.</p>
+
+        <div id="q-image-wrap" class="q-image-wrap is-hidden">
+          <img id="q-image" class="q-image" alt="Dog expressive behaviour illustration" />
+          <div id="q-image-missing" class="q-image-missing is-hidden">
+            Illustration not imported yet. Click <strong>Import Pictures from PDF</strong> on the Dashboard.
+          </div>
+        </div>
+
+        <div id="q-options" class="options-list" role="group" aria-label="Answer choices"></div>
+
+        <div id="q-feedback" class="feedback-box is-hidden" aria-live="polite"></div>
+
+        <div class="q-actions-row">
+          <span class="kbd-hint" id="kbd-hint">Keys: A–D or 1–4 · S to save · Enter to submit</span>
+          <div class="q-action-buttons">
+            <button class="btn btn-primary btn-lg" id="btn-check-answer" type="button" disabled>
+              Check Answer
+            </button>
+            <button class="btn btn-primary btn-lg is-hidden" id="btn-next-question" type="button">
+              Next Question →
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== VIEW 3: FAILED QUESTIONS ==================== -->
+    <section id="view-failed" class="view" aria-label="Failed Questions">
+      <div class="failed-header">
+        <div>
+          <h1 class="page-title">Failed Questions</h1>
+          <p class="muted-text">
+            Track questions you missed, review the exact correct answers, and drill them until you pass each twice in a row.
+          </p>
+        </div>
+        <button class="btn btn-primary is-hidden" id="btn-drill-failed" type="button">
+          Drill Failed Questions (<span id="btn-drill-failed-count">0</span>)
+        </button>
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-pill is-active" id="filter-active" data-scope="active" type="button">
+          Needs Retry (<span id="count-scope-active">0</span>)
+        </button>
+        <button class="filter-pill" id="filter-all" data-scope="all" type="button">
+          All Previously Missed (<span id="count-scope-all">0</span>)
+        </button>
+      </div>
+
+      <div id="failed-empty" class="card empty-state is-hidden">
+        <div class="empty-icon">✓</div>
+        <h2 id="failed-empty-title">No failed questions to retry!</h2>
+        <p id="failed-empty-desc">
+          Any question you miss during Smart Study will automatically appear here with your miss count until you get it right twice in a row.
+        </p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" id="btn-failed-to-smart" type="button">Go to Smart Study</button>
+        </div>
+      </div>
+
+      <div id="failed-list" class="failed-list"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: SAVED / BOOKMARKED QUESTIONS ==================== -->
+    <section id="view-saved" class="view" aria-label="Saved Questions">
+      <div class="failed-header">
+        <div>
+          <h1 class="page-title">Saved Questions</h1>
+          <p class="muted-text">
+            Questions you bookmarked to check later — inspect both English and German wording or drill only your saved list.
+          </p>
+        </div>
+        <button class="btn btn-primary is-hidden" id="btn-drill-saved" type="button">
+          Drill Saved Questions (<span id="btn-drill-saved-count">0</span>)
+        </button>
+      </div>
+
+      <div id="saved-empty" class="card empty-state is-hidden">
+        <div class="empty-icon empty-icon-amber">★</div>
+        <h2>No saved questions yet</h2>
+        <p>
+          Click the <strong>Save</strong> button (or press <strong>S</strong>) on any question while studying to bookmark it here for later review.
+        </p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" id="btn-saved-to-smart" type="button">Go to Smart Study</button>
+        </div>
+      </div>
+
+      <div id="saved-list" class="failed-list"></div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: IMPORT PDF PICTURES ==================== -->
+  <div id="modal-pdf" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-pdf-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-pdf-title">Import Dog Illustrations from PDF</h2>
+        <button class="modal-close" data-close-modal="modal-pdf" type="button" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Select your NRW Questions PDF (<code>Sachkundefragen-ab-2025-english.pdf</code>). The app will automatically crop all 7 dog-expression pictures from pages 1–2.
+      </p>
+      <form id="pdf-upload-form">
+        <input type="file" id="pdf-file-input" accept=".pdf,application/pdf" required class="file-input" />
+        <div id="pdf-upload-status" class="upload-status is-hidden"></div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" data-close-modal="modal-pdf" type="button">Cancel</button>
+          <button class="btn btn-primary" id="btn-pdf-submit" type="submit">Extract 7 Pictures</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RESET PROGRESS ==================== -->
+  <div id="modal-reset" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-reset-title">Reset All Study Progress?</h2>
+        <button class="modal-close" data-close-modal="modal-reset" type="button" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-desc">
+        This clears all mastery streaks, wrong counts, and attempt history from your local SQLite database. Your saved bookmarks and the 197 exam questions remain untouched unless checked below.
+      </p>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="chk-clear-bookmarks" />
+        <span>Also clear all saved bookmarks</span>
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-close-modal="modal-reset" type="button">Cancel</button>
+        <button class="btn btn-danger" id="btn-confirm-reset" type="button">Yes, Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LIGHTBOX FOR PICTURES ==================== -->
+  <div id="modal-lightbox" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Enlarged dog illustration">
+    <div class="lightbox-card">
+      <button class="modal-close lightbox-close" data-close-modal="modal-lightbox" type="button" aria-label="Close">&times;</button>
+      <img id="lightbox-img" alt="Enlarged dog illustration" />
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

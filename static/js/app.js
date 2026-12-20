@@ -1,0 +1,940 @@
+(() => {
+  "use strict";
+
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 58; // r = 58 in SVG
+
+  const state = {
+    view: "dashboard",
+    studyMode: "smart", // "smart" | "failed" | "bookmarked"
+    failedScope: "active", // "active" | "all"
+    currentQuestion: null,
+    currentProgress: null,
+    selectedOptions: new Set(),
+    submitted: false,
+    recentIds: [],
+    imageCacheBust: Date.now(),
+  };
+
+  // ==================== DOM HELPERS ====================
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function pluralize(count, singular, plural = `${singular}s`) {
+    return `${count} ${count === 1 ? singular : plural}`;
+  }
+
+  function bookmarkSvg() {
+    return `
+      <svg class="bookmark-icon" viewBox="0 0 24 24" width="15" height="15" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+      </svg>
+    `;
+  }
+
+  async function apiFetch(url, options = {}) {
+    const resp = await fetch(url, options);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.error || `Request failed (${resp.status})`);
+    }
+    return data;
+  }
+
+  // ==================== NAVIGATION ====================
+  function switchView(viewName, opts = {}) {
+    state.view = viewName;
+    document.querySelectorAll(".view").forEach((el) => {
+      el.classList.toggle("is-active", el.id === `view-${viewName}`);
+    });
+    document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.view === viewName);
+    });
+
+    if (viewName === "dashboard") {
+      loadDashboard();
+    } else if (viewName === "study") {
+      if (opts.mode) {
+        state.studyMode = opts.mode;
+      }
+      if (opts.reload !== false) {
+        loadNextQuestion();
+      }
+    } else if (viewName === "failed") {
+      if (opts.scope) {
+        state.failedScope = opts.scope;
+      }
+      loadFailedList();
+    } else if (viewName === "saved") {
+      loadSavedList();
+    }
+  }
+
+  function updateNavBadges(failedCount, savedCount) {
+    if (typeof failedCount === "number") {
+      const failedBadge = $("nav-failed-badge");
+      failedBadge.textContent = String(failedCount);
+      failedBadge.classList.toggle("is-hidden", failedCount <= 0);
+    }
+    if (typeof savedCount === "number") {
+      const savedBadge = $("nav-saved-badge");
+      savedBadge.textContent = String(savedCount);
+      savedBadge.classList.toggle("is-hidden", savedCount <= 0);
+    }
+  }
+
+  // ==================== DASHBOARD ====================
+  async function loadDashboard() {
+    try {
+      const data = await apiFetch("/api/dashboard");
+      renderDashboard(data);
+    } catch (err) {
+      console.error("Failed to load dashboard:", err);
+    }
+  }
+
+  function renderDashboard(data) {
+    const o = data.overall;
+    const imgs = data.images_status;
+
+    updateNavBadges(o.failed_active_count, o.bookmarked_count);
+
+    // Readiness ring
+    const pct = o.readiness_pct;
+    const offset = RING_CIRCUMFERENCE * (1 - pct / 100);
+    $("hero-ring-fill").style.strokeDashoffset = String(offset);
+    $("hero-readiness-pct").textContent = `${Math.round(pct)}%`;
+
+    // Hero copy & buttons
+    const remaining = o.total_questions - o.mastered_count;
+    if (o.is_exam_ready) {
+      $("hero-eyebrow").textContent = "All 197 Questions Mastered";
+      $("hero-title").textContent = "You are Exam Ready!";
+      $("hero-subtitle").innerHTML =
+        "You answered every single question correctly <strong>twice in a row</strong>. Use Smart Study anytime for bonus review.";
+      $("btn-start-smart").textContent = "Bonus Review";
+    } else if (o.total_attempts === 0) {
+      $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
+      $("hero-title").textContent = "Ready to start studying?";
+      $("hero-subtitle").innerHTML =
+        "Answer each of the 197 questions correctly <strong>twice in a row</strong> to reach 100% exam readiness.";
+      $("btn-start-smart").textContent = "Start Smart Study";
+    } else {
+      $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
+      $("hero-title").textContent = `${o.mastered_count} of ${o.total_questions} questions mastered`;
+      $("hero-subtitle").innerHTML = `<strong>${pluralize(remaining, "question")}</strong> left to answer correctly twice in a row${
+        o.failed_active_count > 0
+          ? ` — including <strong>${pluralize(o.failed_active_count, "failed question")}</strong> queued for retry.`
+          : "."
+      }`;
+      $("btn-start-smart").textContent = "Continue Smart Study";
+    }
+
+    const failedHeroBtn = $("btn-start-failed-hero");
+    $("hero-failed-count").textContent = String(o.failed_active_count);
+    failedHeroBtn.classList.toggle("is-hidden", o.failed_active_count === 0);
+
+    const savedHeroBtn = $("btn-open-saved-hero");
+    $("hero-saved-count").textContent = String(o.bookmarked_count);
+    savedHeroBtn.classList.toggle("is-hidden", o.bookmarked_count === 0);
+
+    // KPIs
+    $("kpi-mastered").textContent = `${o.mastered_count} / ${o.total_questions}`;
+    $("kpi-in-progress").textContent = String(o.in_progress_count);
+    $("kpi-failed").textContent = String(o.failed_active_count);
+    $("kpi-failed-meta").textContent = `${o.previously_missed_count} ever missed · click to review`;
+    $("kpi-accuracy").textContent = o.total_attempts > 0 ? `${o.accuracy_pct}%` : "—";
+    $("kpi-attempts").textContent = `${pluralize(o.total_attempts, "answer")} submitted`;
+
+    // Stacked distribution bar
+    const total = Math.max(o.total_questions, 1);
+    $("seg-mastered").style.width = `${(o.mastered_count / total) * 100}%`;
+    $("seg-progress").style.width = `${(o.in_progress_count / total) * 100}%`;
+    $("seg-failed").style.width = `${(o.failed_active_count / total) * 100}%`;
+    $("seg-unseen").style.width = `${(o.unseen_count / total) * 100}%`;
+    $("dist-summary").textContent = `${o.mastered_count} of ${o.total_questions} mastered`;
+    $("leg-mastered").textContent = String(o.mastered_count);
+    $("leg-progress").textContent = String(o.in_progress_count);
+    $("leg-failed").textContent = String(o.failed_active_count);
+    $("leg-unseen").textContent = String(o.unseen_count);
+
+    // Pictures banner & footer status
+    const missingBanner = $("missing-images-banner");
+    if (!imgs.all_present) {
+      missingBanner.classList.remove("is-hidden");
+      $("missing-images-text").textContent =
+        `${imgs.available} of ${imgs.expected} dog-expression illustrations available (missing Q${imgs.missing_ids.join(", Q")}).`;
+    } else {
+      missingBanner.classList.add("is-hidden");
+    }
+    $("footer-images-status").textContent = `${imgs.available}/${imgs.expected} dog illustrations ready`;
+
+    // 20-category grid
+    const grid = $("category-grid");
+    grid.innerHTML = data.categories
+      .map((c) => {
+        const mPct = (c.mastered / c.total) * 100;
+        const pPct = (c.in_progress / c.total) * 100;
+        const fPct = (c.failed_active / c.total) * 100;
+        const failedPill =
+          c.failed_active > 0
+            ? `<span class="cat-failed-tag">${c.failed_active} failed</span>`
+            : "";
+        return `
+          <div class="cat-item">
+            <div class="cat-top">
+              <span class="cat-name">${c.category_num}. ${escapeHtml(c.category_name)}</span>
+              <span class="cat-counts">
+                ${failedPill}
+                <span>${c.mastered}/${c.total}</span>
+              </span>
+            </div>
+            <div class="cat-bar">
+              <div class="seg seg-mastered" style="width:${mPct}%"></div>
+              <div class="seg seg-progress" style="width:${pPct}%"></div>
+              <div class="seg seg-failed" style="width:${fPct}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // ==================== STUDY QUIZ ====================
+  async function loadNextQuestion() {
+    state.submitted = false;
+    state.selectedOptions.clear();
+    $("q-feedback").classList.add("is-hidden");
+    $("btn-check-answer").classList.remove("is-hidden");
+    $("btn-check-answer").disabled = true;
+    $("btn-next-question").classList.add("is-hidden");
+
+    const excludeParam = state.recentIds.slice(-4).join(",");
+    const url = `/api/study/next?mode=${encodeURIComponent(state.studyMode)}&exclude=${encodeURIComponent(excludeParam)}`;
+
+    try {
+      const data = await apiFetch(url);
+      renderStudyState(data);
+    } catch (err) {
+      console.error("Failed to fetch next question:", err);
+    }
+  }
+
+  function renderStudyState(data) {
+    const modePill = $("study-mode-pill");
+    const switchBtn = $("btn-switch-mode");
+    const bonusBanner = $("bonus-review-banner");
+    const emptyCard = $("study-empty-state");
+    const qCard = $("question-card");
+
+    updateNavBadges(data.failed_remaining, data.bookmarked_remaining);
+
+    modePill.classList.remove("is-failed-mode", "is-saved-mode");
+
+    if (state.studyMode === "failed") {
+      modePill.textContent = "Failed Questions Drill";
+      modePill.classList.add("is-failed-mode");
+      switchBtn.textContent = "Switch to Smart Study";
+      switchBtn.classList.remove("is-hidden");
+      $("study-remaining-text").textContent =
+        data.failed_remaining > 0
+          ? `${pluralize(data.failed_remaining, "failed question")} left to clear (2× right)`
+          : "All failed questions cleared!";
+    } else if (state.studyMode === "bookmarked") {
+      modePill.textContent = "Saved Questions Drill";
+      modePill.classList.add("is-saved-mode");
+      switchBtn.textContent = "Switch to Smart Study";
+      switchBtn.classList.remove("is-hidden");
+      $("study-remaining-text").textContent =
+        data.bookmarked_remaining > 0
+          ? `${pluralize(data.bookmarked_remaining, "saved question")} in drill pool`
+          : "No saved questions remaining";
+    } else {
+      modePill.textContent = data.all_mastered ? "Smart Study · Bonus Review" : "Smart Study";
+      if (data.failed_remaining > 0) {
+        switchBtn.textContent = `Drill Failed Only (${data.failed_remaining})`;
+        switchBtn.classList.remove("is-hidden");
+      } else {
+        switchBtn.classList.add("is-hidden");
+      }
+      $("study-remaining-text").textContent = data.all_mastered
+        ? "197 / 197 mastered!"
+        : `${pluralize(data.pool_remaining, "unmastered question")} left${
+            data.failed_remaining > 0 ? ` · ${data.failed_remaining} failed prioritized` : ""
+          }`;
+    }
+
+    bonusBanner.classList.toggle("is-hidden", !(state.studyMode === "smart" && data.all_mastered));
+
+    if (!data.question) {
+      state.currentQuestion = null;
+      state.currentProgress = null;
+      qCard.classList.add("is-hidden");
+      emptyCard.classList.remove("is-hidden");
+      if (state.studyMode === "bookmarked") {
+        $("study-empty-title").textContent = "No saved questions to drill!";
+        $("study-empty-text").textContent =
+          "Bookmark questions using the Save button during study to practice them here.";
+      } else {
+        $("study-empty-title").textContent = "All failed questions cleared!";
+        $("study-empty-text").textContent =
+          "You answered every previously failed question correctly twice in a row.";
+      }
+      return;
+    }
+
+    emptyCard.classList.add("is-hidden");
+    qCard.classList.remove("is-hidden");
+
+    state.currentQuestion = data.question;
+    state.currentProgress = data.progress;
+
+    renderQuestionCard(data.question, data.progress);
+  }
+
+  function renderBookmarkButton(isBookmarked) {
+    const btn = $("btn-bookmark-question");
+    const label = $("btn-bookmark-label");
+    btn.classList.toggle("is-bookmarked", Boolean(isBookmarked));
+    btn.setAttribute("aria-pressed", String(Boolean(isBookmarked)));
+    label.textContent = isBookmarked ? "Saved" : "Save";
+  }
+
+  function renderStreakDots(progress) {
+    const target = progress.mastery_target || 2;
+    const filled = Math.min(progress.consecutive_correct, target);
+    const container = $("q-streak-dots");
+    let html = "";
+    for (let i = 0; i < target; i++) {
+      html += `<span class="streak-dot ${i < filled ? "is-filled" : ""}"></span>`;
+    }
+    html += `<span class="streak-label">${filled} / ${target}</span>`;
+    container.innerHTML = html;
+  }
+
+  function renderHistoryBanner(progress) {
+    const banner = $("q-history-banner");
+    banner.className = "history-banner";
+
+    if (progress.total_wrong > 0 && progress.needs_remediation) {
+      banner.classList.add("is-failed");
+      const needed = Math.max(progress.mastery_target - progress.consecutive_correct, 1);
+      banner.innerHTML =
+        `<span>⚠</span><span>You got this question wrong <strong>${pluralize(progress.total_wrong, "time")}</strong> before · Streak: <strong>${progress.consecutive_correct}/${progress.mastery_target}</strong> (${needed} more right in a row to clear).</span>`;
+    } else if (progress.total_wrong > 0 && progress.is_mastered) {
+      banner.classList.add("is-warn-mastered");
+      banner.innerHTML =
+        `<span>★</span><span>Mastered (2/2) · Previously missed <strong>${pluralize(progress.total_wrong, "time")}</strong>.</span>`;
+    } else if (progress.consecutive_correct === 1) {
+      banner.classList.add("is-progress");
+      banner.innerHTML =
+        `<span>✓</span><span>Answered correctly once (<strong>1/2</strong>) — get it right one more time to master!</span>`;
+    } else if (progress.is_mastered) {
+      banner.classList.add("is-mastered");
+      banner.innerHTML = `<span>✓</span><span>Mastered (2/2) · Bonus review.</span>`;
+    } else {
+      banner.classList.add("is-hidden");
+    }
+  }
+
+  function renderQuestionCard(q, progress) {
+    $("q-category-chip").textContent = `${q.category_num}. ${q.category_name}`;
+    $("q-id-chip").textContent = `Question #${q.id}`;
+    $("q-text").textContent = q.question_text;
+
+    const qDeEl = $("q-text-de");
+    if (q.question_text_de) {
+      qDeEl.textContent = q.question_text_de;
+      qDeEl.classList.remove("is-hidden");
+    } else {
+      qDeEl.textContent = "";
+      qDeEl.classList.add("is-hidden");
+    }
+
+    renderBookmarkButton(progress.is_bookmarked);
+    renderStreakDots(progress);
+    renderHistoryBanner(progress);
+
+    // Optional illustration
+    const imgWrap = $("q-image-wrap");
+    const imgEl = $("q-image");
+    const imgMissing = $("q-image-missing");
+    if (q.image_filename) {
+      imgWrap.classList.remove("is-hidden");
+      if (q.image_available) {
+        imgEl.src = `${q.image_url}?v=${state.imageCacheBust}`;
+        imgEl.classList.remove("is-hidden");
+        imgMissing.classList.add("is-hidden");
+      } else {
+        imgEl.classList.add("is-hidden");
+        imgMissing.classList.remove("is-hidden");
+      }
+    } else {
+      imgWrap.classList.add("is-hidden");
+      imgEl.removeAttribute("src");
+    }
+
+    // Bilingual options
+    const optionsEl = $("q-options");
+    const letters = Object.keys(q.options).sort();
+    const optsDe = q.options_de || {};
+    optionsEl.innerHTML = letters
+      .map((letter) => {
+        const deLine = optsDe[letter]
+          ? `<span class="opt-de">${escapeHtml(optsDe[letter])}</span>`
+          : "";
+        return `
+          <button class="option-btn" type="button" data-letter="${letter}" aria-pressed="false">
+            <span class="opt-check" aria-hidden="true">✓</span>
+            <span class="opt-letter">${letter}.</span>
+            <span class="opt-body">
+              <span class="opt-en">${escapeHtml(q.options[letter])}</span>
+              ${deLine}
+            </span>
+          </button>
+        `;
+      })
+      .join("");
+
+    optionsEl.querySelectorAll(".option-btn").forEach((btn) => {
+      btn.addEventListener("click", () => toggleOption(btn.dataset.letter));
+    });
+
+    $("kbd-hint").textContent =
+      letters.length === 2
+        ? "Keys: A–B or 1–2 · S to save · Enter to submit"
+        : "Keys: A–D or 1–4 · S to save · Enter to submit";
+  }
+
+  async function toggleCurrentBookmark() {
+    if (!state.currentQuestion) return;
+    const btn = $("btn-bookmark-question");
+    btn.disabled = true;
+    try {
+      const res = await apiFetch(`/api/bookmarks/${state.currentQuestion.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (state.currentProgress) {
+        state.currentProgress.is_bookmarked = res.is_bookmarked;
+        state.currentProgress.bookmarked_at = res.bookmarked_at;
+      }
+      renderBookmarkButton(res.is_bookmarked);
+      updateNavBadges(undefined, res.bookmarked_count);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function toggleOption(letter) {
+    if (state.submitted || !state.currentQuestion) return;
+    if (!(letter in state.currentQuestion.options)) return;
+
+    if (state.selectedOptions.has(letter)) {
+      state.selectedOptions.delete(letter);
+    } else {
+      state.selectedOptions.add(letter);
+    }
+
+    const btn = document.querySelector(`#q-options .option-btn[data-letter="${letter}"]`);
+    if (btn) {
+      const isSelected = state.selectedOptions.has(letter);
+      btn.classList.toggle("is-selected", isSelected);
+      btn.setAttribute("aria-pressed", String(isSelected));
+    }
+
+    $("btn-check-answer").disabled = state.selectedOptions.size === 0;
+  }
+
+  async function submitCurrentAnswer() {
+    if (state.submitted || !state.currentQuestion || state.selectedOptions.size === 0) {
+      return;
+    }
+
+    const btnCheck = $("btn-check-answer");
+    btnCheck.disabled = true;
+
+    try {
+      const result = await apiFetch("/api/study/answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question_id: state.currentQuestion.id,
+          selected: Array.from(state.selectedOptions).sort(),
+        }),
+      });
+
+      state.submitted = true;
+      state.currentProgress = result.progress;
+      state.recentIds.push(state.currentQuestion.id);
+      if (state.recentIds.length > 8) {
+        state.recentIds.shift();
+      }
+
+      renderAnswerFeedback(result);
+    } catch (err) {
+      btnCheck.disabled = false;
+      alert(err.message);
+    }
+  }
+
+  function renderAnswerFeedback(result) {
+    const correctSet = new Set(result.correct_answers);
+    const selectedSet = new Set(result.selected);
+
+    document.querySelectorAll("#q-options .option-btn").forEach((btn) => {
+      const letter = btn.dataset.letter;
+      btn.disabled = true;
+      btn.classList.remove("is-selected");
+
+      const isCorrectOpt = correctSet.has(letter);
+      const isSelectedOpt = selectedSet.has(letter);
+      let tagText = "";
+
+      if (isCorrectOpt && isSelectedOpt) {
+        btn.classList.add("state-correct-selected");
+        tagText = "✓ Correct";
+      } else if (isCorrectOpt && !isSelectedOpt) {
+        btn.classList.add("state-correct-missed");
+        tagText = "✓ Correct (missed)";
+      } else if (!isCorrectOpt && isSelectedOpt) {
+        btn.classList.add("state-wrong-selected");
+        tagText = "✕ Wrong choice";
+      } else {
+        btn.classList.add("state-neutral");
+      }
+
+      if (tagText) {
+        const tag = document.createElement("span");
+        tag.className = "opt-status-tag";
+        tag.textContent = tagText;
+        btn.appendChild(tag);
+      }
+    });
+
+    renderBookmarkButton(result.progress.is_bookmarked);
+    renderStreakDots(result.progress);
+    renderHistoryBanner(result.progress);
+
+    const fb = $("q-feedback");
+    fb.className = `feedback-box ${result.is_correct ? "is-correct" : "is-wrong"}`;
+
+    if (result.is_correct) {
+      let title = "✓ Correct!";
+      let detail = "";
+      if (result.cleared_from_failed) {
+        title = "✓ Correct — Cleared from Failed Questions & Mastered (2/2)!";
+        detail = `Great recovery! You nailed this previously missed question twice in a row.`;
+      } else if (result.newly_mastered) {
+        title = "✓ Correct — Question Mastered (2/2)!";
+        detail = "You have answered this question correctly twice in a row.";
+      } else if (result.progress.needs_remediation) {
+        detail = `Streak is now 1/2 — answer it correctly once more to clear it from Failed Questions.`;
+      } else if (result.progress.is_mastered) {
+        detail = "Bonus review correct — still mastered (2/2).";
+      } else {
+        detail = "Streak is now 1/2 — get it right one more time to master this question.";
+      }
+      fb.innerHTML = `<div class="feedback-title">${title}</div><div class="feedback-detail">${detail}</div>`;
+    } else {
+      const answerStr = result.correct_answers.join(", ");
+      const missStr = pluralize(result.progress.total_wrong, "time");
+      fb.innerHTML = `
+        <div class="feedback-title">✕ Not quite — Streak reset to 0/2</div>
+        <div class="feedback-detail">
+          <strong>Correct answer${result.correct_answers.length > 1 ? "s" : ""}: ${escapeHtml(answerStr)}</strong><br/>
+          You have missed this question <strong>${missStr}</strong>. It is queued to reappear during study until you answer it correctly twice in a row.
+        </div>
+      `;
+    }
+
+    $("btn-check-answer").classList.add("is-hidden");
+    const nextBtn = $("btn-next-question");
+    nextBtn.classList.remove("is-hidden");
+    nextBtn.focus();
+
+    $("kbd-hint").textContent = "Press S to save · Enter for Next Question";
+  }
+
+  // ==================== SHARED REVIEW CARD BUILDER (FAILED & SAVED) ====================
+  function buildReviewCardHtml(item, prefix) {
+    const { question: q, progress: p } = item;
+    const missBadge =
+      p.total_wrong > 0
+        ? `<span class="badge-miss">Missed ${p.total_wrong}×</span>`
+        : "";
+    const streakBadge = p.is_mastered
+      ? `<span class="badge-streak is-mastered">✓ Mastered (2/2)</span>`
+      : `<span class="badge-streak">Streak ${p.consecutive_correct}/${p.mastery_target}</span>`;
+
+    const imgHtml =
+      q.image_filename && q.image_available
+        ? `<img class="failed-thumb" src="${q.image_url}?v=${state.imageCacheBust}" alt="Question ${q.id} illustration" />`
+        : "";
+
+    const qDeHtml = q.question_text_de
+      ? `<p class="failed-q-text-de">${escapeHtml(q.question_text_de)}</p>`
+      : "";
+
+    const correctSet = new Set(q.correct_answers);
+    const optsDe = q.options_de || {};
+    const optsHtml = Object.keys(q.options)
+      .sort()
+      .map((letter) => {
+        const isRight = correctSet.has(letter);
+        const deLine = optsDe[letter]
+          ? `<span class="review-opt-de">${escapeHtml(optsDe[letter])}</span>`
+          : "";
+        return `
+          <div class="review-opt ${isRight ? "is-correct" : ""}">
+            <span>${isRight ? "✓" : "•"}</span>
+            <span class="review-opt-text">
+              <span><strong>${letter}.</strong> ${escapeHtml(q.options[letter])}</span>
+              ${deLine}
+            </span>
+          </div>
+        `;
+      })
+      .join("");
+
+    const savedClass = p.is_bookmarked ? "is-bookmarked" : "";
+    const savedLabel = p.is_bookmarked ? "Saved" : "Save";
+
+    return `
+      <article class="failed-card" data-card-qid="${q.id}">
+        <div class="failed-card-top">
+          <div class="q-meta-left">
+            <span class="q-cat-chip">${q.category_num}. ${escapeHtml(q.category_name)}</span>
+            <span class="q-id-chip">Question #${q.id}</span>
+          </div>
+          <div class="failed-badges">
+            ${missBadge}
+            ${streakBadge}
+            <button class="bookmark-btn btn-card-bookmark ${savedClass}" type="button"
+                    data-qid="${q.id}" aria-pressed="${Boolean(p.is_bookmarked)}">
+              ${bookmarkSvg()}
+              <span>${savedLabel}</span>
+            </button>
+          </div>
+        </div>
+        <p class="failed-q-text">${escapeHtml(q.question_text)}</p>
+        ${qDeHtml}
+        <button class="btn btn-secondary btn-sm btn-toggle-drawer" type="button" data-drawer="${prefix}-drawer-${q.id}">
+          Show Correct Answer${q.correct_answers.length > 1 ? "s" : ""} (${q.correct_answers.join(", ")})
+        </button>
+        <div class="failed-answers-drawer is-hidden" id="${prefix}-drawer-${q.id}">
+          ${imgHtml}
+          ${optsHtml}
+        </div>
+      </article>
+    `;
+  }
+
+  function wireReviewCardActions(container, onBookmarkChanged) {
+    container.querySelectorAll(".btn-toggle-drawer").forEach((btn) => {
+      btn.dataset.closedLabel = btn.textContent;
+      btn.addEventListener("click", () => {
+        const drawer = $(btn.dataset.drawer);
+        const willOpen = drawer.classList.contains("is-hidden");
+        drawer.classList.toggle("is-hidden", !willOpen);
+        btn.textContent = willOpen ? "Hide Answers" : btn.dataset.closedLabel;
+      });
+    });
+
+    container.querySelectorAll(".btn-card-bookmark").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const qid = Number(btn.dataset.qid);
+        btn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/bookmarks/${qid}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          updateNavBadges(undefined, res.bookmarked_count);
+          onBookmarkChanged(btn, res);
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  // ==================== FAILED QUESTIONS VIEW ====================
+  async function loadFailedList() {
+    document.querySelectorAll(".filter-pill").forEach((pill) => {
+      pill.classList.toggle("is-active", pill.dataset.scope === state.failedScope);
+    });
+
+    try {
+      const data = await apiFetch(`/api/failed?scope=${encodeURIComponent(state.failedScope)}`);
+      renderFailedList(data);
+    } catch (err) {
+      console.error("Failed to load failed questions:", err);
+    }
+  }
+
+  function renderFailedList(data) {
+    updateNavBadges(data.active_count, undefined);
+    $("count-scope-active").textContent = String(data.active_count);
+    $("count-scope-all").textContent = String(data.all_count);
+
+    const drillBtn = $("btn-drill-failed");
+    $("btn-drill-failed-count").textContent = String(data.active_count);
+    drillBtn.classList.toggle("is-hidden", data.active_count === 0);
+
+    const emptyEl = $("failed-empty");
+    const listEl = $("failed-list");
+
+    if (data.items.length === 0) {
+      listEl.innerHTML = "";
+      emptyEl.classList.remove("is-hidden");
+      if (state.failedScope === "active" && data.all_count > 0) {
+        $("failed-empty-title").textContent = "All failed questions are cleared!";
+        $("failed-empty-desc").textContent =
+          `You have cleared every question you previously missed (2/2). Switch to "All Previously Missed" (${data.all_count}) to review your history.`;
+      } else {
+        $("failed-empty-title").textContent = "No failed questions yet!";
+        $("failed-empty-desc").textContent =
+          "Any question you miss during Smart Study will appear here with its miss count until you get it right twice in a row.";
+      }
+      return;
+    }
+
+    emptyEl.classList.add("is-hidden");
+    listEl.innerHTML = data.items.map((item) => buildReviewCardHtml(item, "failed")).join("");
+    wireReviewCardActions(listEl, (btn, res) => {
+      btn.classList.toggle("is-bookmarked", res.is_bookmarked);
+      btn.setAttribute("aria-pressed", String(res.is_bookmarked));
+      btn.querySelector("span").textContent = res.is_bookmarked ? "Saved" : "Save";
+    });
+  }
+
+  // ==================== SAVED / BOOKMARKED QUESTIONS VIEW ====================
+  async function loadSavedList() {
+    try {
+      const data = await apiFetch("/api/bookmarks");
+      renderSavedList(data);
+    } catch (err) {
+      console.error("Failed to load saved questions:", err);
+    }
+  }
+
+  function renderSavedList(data) {
+    updateNavBadges(undefined, data.count);
+
+    const drillBtn = $("btn-drill-saved");
+    $("btn-drill-saved-count").textContent = String(data.count);
+    drillBtn.classList.toggle("is-hidden", data.count === 0);
+
+    const emptyEl = $("saved-empty");
+    const listEl = $("saved-list");
+
+    if (data.items.length === 0) {
+      listEl.innerHTML = "";
+      emptyEl.classList.remove("is-hidden");
+      return;
+    }
+
+    emptyEl.classList.add("is-hidden");
+    listEl.innerHTML = data.items.map((item) => buildReviewCardHtml(item, "saved")).join("");
+    wireReviewCardActions(listEl, (_btn, res) => {
+      if (!res.is_bookmarked) {
+        loadSavedList();
+      }
+    });
+  }
+
+  // ==================== MODALS (PDF IMPORT, RESET, LIGHTBOX) ====================
+  function openModal(id) {
+    $(id).classList.remove("is-hidden");
+  }
+
+  function closeModal(id) {
+    $(id).classList.add("is-hidden");
+  }
+
+  async function handlePdfUpload(event) {
+    event.preventDefault();
+    const fileInput = $("pdf-file-input");
+    const statusEl = $("pdf-upload-status");
+    const submitBtn = $("btn-pdf-submit");
+
+    if (!fileInput.files || !fileInput.files[0]) return;
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Extracting…";
+    statusEl.classList.add("is-hidden");
+
+    try {
+      const data = await apiFetch("/api/import-pdf", {
+        method: "POST",
+        body: formData,
+      });
+      state.imageCacheBust = Date.now();
+      statusEl.className = "upload-status is-ok";
+      statusEl.textContent = `Extracted ${data.extracted.length} dog illustrations successfully!`;
+      fileInput.value = "";
+      loadDashboard();
+    } catch (err) {
+      statusEl.className = "upload-status is-err";
+      statusEl.textContent = err.message;
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Extract 7 Pictures";
+    }
+  }
+
+  async function handleResetProgress() {
+    const btn = $("btn-confirm-reset");
+    const clearBookmarks = Boolean($("chk-clear-bookmarks").checked);
+    btn.disabled = true;
+    try {
+      const data = await apiFetch("/api/progress/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clear_bookmarks: clearBookmarks }),
+      });
+      state.recentIds = [];
+      $("chk-clear-bookmarks").checked = false;
+      closeModal("modal-reset");
+      renderDashboard(data.dashboard);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ==================== EVENT LISTENERS ====================
+  function bindEvents() {
+    $("brand-home").addEventListener("click", () => switchView("dashboard"));
+
+    document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.view;
+        if (target === "study") {
+          switchView("study", { mode: "smart" });
+        } else {
+          switchView(target);
+        }
+      });
+    });
+
+    // Dashboard actions
+    $("btn-start-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
+    $("btn-start-failed-hero").addEventListener("click", () => switchView("study", { mode: "failed" }));
+    $("btn-open-saved-hero").addEventListener("click", () => switchView("saved"));
+    $("kpi-failed-card").addEventListener("click", () => switchView("failed", { scope: "active" }));
+    $("btn-open-pdf-banner").addEventListener("click", () => openModal("modal-pdf"));
+    $("btn-open-pdf-footer").addEventListener("click", () => openModal("modal-pdf"));
+    $("btn-open-reset").addEventListener("click", () => openModal("modal-reset"));
+
+    // Study actions
+    $("btn-bookmark-question").addEventListener("click", toggleCurrentBookmark);
+    $("btn-check-answer").addEventListener("click", submitCurrentAnswer);
+    $("btn-next-question").addEventListener("click", loadNextQuestion);
+    $("btn-study-back-dash").addEventListener("click", () => switchView("dashboard"));
+    $("btn-empty-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
+    $("btn-empty-dash").addEventListener("click", () => switchView("dashboard"));
+    $("btn-switch-mode").addEventListener("click", () => {
+      state.studyMode = state.studyMode === "smart" ? "failed" : "smart";
+      loadNextQuestion();
+    });
+
+    // Lightbox on question picture
+    $("q-image").addEventListener("click", () => {
+      if ($("q-image").src) {
+        $("lightbox-img").src = $("q-image").src;
+        openModal("modal-lightbox");
+      }
+    });
+
+    // Failed & Saved view actions
+    $("btn-drill-failed").addEventListener("click", () => switchView("study", { mode: "failed" }));
+    $("btn-failed-to-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
+    $("btn-drill-saved").addEventListener("click", () => switchView("study", { mode: "bookmarked" }));
+    $("btn-saved-to-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
+
+    document.querySelectorAll(".filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        state.failedScope = pill.dataset.scope;
+        loadFailedList();
+      });
+    });
+
+    // Modals
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+    document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) backdrop.classList.add("is-hidden");
+      });
+    });
+    $("pdf-upload-form").addEventListener("submit", handlePdfUpload);
+    $("btn-confirm-reset").addEventListener("click", handleResetProgress);
+
+    // Keyboard shortcuts in Study View
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        ["modal-pdf", "modal-reset", "modal-lightbox"].forEach(closeModal);
+        return;
+      }
+      if (state.view !== "study" || !state.currentQuestion) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === "s") {
+        e.preventDefault();
+        toggleCurrentBookmark();
+        return;
+      }
+
+      const keyMap = {
+        a: "A", "1": "A",
+        b: "B", "2": "B",
+        c: "C", "3": "C",
+        d: "D", "4": "D",
+      };
+      const letter = keyMap[lower];
+      if (letter && !state.submitted) {
+        e.preventDefault();
+        toggleOption(letter);
+        return;
+      }
+      if (e.key === "Enter") {
+        if (!state.submitted && state.selectedOptions.size > 0) {
+          e.preventDefault();
+          submitCurrentAnswer();
+        } else if (state.submitted) {
+          e.preventDefault();
+          loadNextQuestion();
+        }
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    bindEvents();
+    loadDashboard();
+  });
+})();

@@ -1,0 +1,607 @@
+"""Core study engine: multi-select grading, 2x mastery streak, bookmarks, and smart selection."""
+
+from __future__ import annotations
+
+import json
+import random
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Sequence
+
+MASTERY_STREAK_TARGET = 2
+PICTURE_QUESTION_IDS: tuple[int, ...] = (6, 16, 26, 46, 56, 65, 75)
+
+WEIGHT_FAILED = 4
+WEIGHT_IN_PROGRESS = 2
+WEIGHT_UNSEEN = 2
+DEFAULT_COOLDOWN = 3
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def get_images_status(images_dir: Path) -> dict[str, Any]:
+    """Check which of the 7 cropped dog-expression pictures are present on disk."""
+    missing: list[int] = []
+    for qid in PICTURE_QUESTION_IDS:
+        img_path = images_dir / f"q{qid}.png"
+        if not img_path.is_file() or img_path.stat().st_size == 0:
+            missing.append(qid)
+    expected = len(PICTURE_QUESTION_IDS)
+    available = expected - len(missing)
+    return {
+        "expected": expected,
+        "available": available,
+        "missing_ids": missing,
+        "all_present": len(missing) == 0,
+    }
+
+
+def _row_to_question_dict(
+    row: sqlite3.Row,
+    images_dir: Path,
+    include_answers: bool = False,
+) -> dict[str, Any]:
+    options = json.loads(row["options_json"])
+    options_de_raw = row["options_de_json"]
+    options_de = json.loads(options_de_raw) if options_de_raw else {}
+    image_filename = row["image_filename"]
+    image_url = f"/images/{image_filename}" if image_filename else None
+    image_available = bool(
+        image_filename
+        and (images_dir / image_filename).is_file()
+        and (images_dir / image_filename).stat().st_size > 0
+    )
+    payload: dict[str, Any] = {
+        "id": row["id"],
+        "category_num": row["category_num"],
+        "category_name": row["category_name"],
+        "question_text": row["question_text"],
+        "question_text_de": row["question_text_de"],
+        "options": options,
+        "options_de": options_de,
+        "image_filename": image_filename,
+        "image_url": image_url,
+        "image_available": image_available,
+    }
+    if include_answers:
+        payload["correct_answers"] = json.loads(row["correct_answers_json"])
+    return payload
+
+
+def _row_to_progress_dict(row: sqlite3.Row) -> dict[str, Any]:
+    consecutive = int(row["consecutive_correct"])
+    return {
+        "consecutive_correct": consecutive,
+        "mastery_target": MASTERY_STREAK_TARGET,
+        "is_mastered": consecutive >= MASTERY_STREAK_TARGET,
+        "total_attempts": int(row["total_attempts"]),
+        "total_correct": int(row["total_correct"]),
+        "total_wrong": int(row["total_wrong"]),
+        "needs_remediation": bool(row["needs_remediation"]),
+        "last_result": row["last_result"],
+        "last_answered_at": row["last_answered_at"],
+        "mastered_at": row["mastered_at"],
+        "is_bookmarked": bool(row["is_bookmarked"]),
+        "bookmarked_at": row["bookmarked_at"],
+    }
+
+
+def get_dashboard_stats(
+    conn: sqlite3.Connection,
+    images_dir: Path,
+) -> dict[str, Any]:
+    """Compute overall exam readiness, KPI totals, and 20-category breakdown."""
+    rows = conn.execute(
+        """
+        SELECT q.id, q.category_num, q.category_name,
+               p.consecutive_correct, p.total_attempts, p.total_correct,
+               p.total_wrong, p.needs_remediation, p.is_bookmarked
+        FROM questions q
+        JOIN question_progress p ON q.id = p.question_id
+        ORDER BY q.category_num ASC, q.id ASC
+        """
+    ).fetchall()
+
+    total_questions = len(rows)
+    mastered_count = 0
+    failed_active_count = 0
+    in_progress_count = 0
+    unseen_count = 0
+    previously_missed_count = 0
+    bookmarked_count = 0
+    total_attempts = 0
+    total_correct = 0
+    total_wrong = 0
+
+    cat_map: dict[int, dict[str, Any]] = {}
+
+    for r in rows:
+        cnum = int(r["category_num"])
+        if cnum not in cat_map:
+            cat_map[cnum] = {
+                "category_num": cnum,
+                "category_name": r["category_name"],
+                "total": 0,
+                "mastered": 0,
+                "in_progress": 0,
+                "failed_active": 0,
+                "unseen": 0,
+            }
+        cat = cat_map[cnum]
+        cat["total"] += 1
+
+        streak = int(r["consecutive_correct"])
+        needs_rem = bool(r["needs_remediation"])
+        attempts = int(r["total_attempts"])
+        correct = int(r["total_correct"])
+        wrong = int(r["total_wrong"])
+
+        total_attempts += attempts
+        total_correct += correct
+        total_wrong += wrong
+        if wrong > 0:
+            previously_missed_count += 1
+        if bool(r["is_bookmarked"]):
+            bookmarked_count += 1
+
+        if streak >= MASTERY_STREAK_TARGET:
+            mastered_count += 1
+            cat["mastered"] += 1
+        elif needs_rem:
+            failed_active_count += 1
+            cat["failed_active"] += 1
+        elif streak > 0:
+            in_progress_count += 1
+            cat["in_progress"] += 1
+        else:
+            unseen_count += 1
+            cat["unseen"] += 1
+
+    readiness_pct = (
+        round((mastered_count / total_questions) * 100, 1) if total_questions else 0.0
+    )
+    accuracy_pct = (
+        round((total_correct / total_attempts) * 100, 1) if total_attempts else 0.0
+    )
+
+    categories: list[dict[str, Any]] = []
+    for cnum in sorted(cat_map):
+        cat = cat_map[cnum]
+        cat["readiness_pct"] = (
+            round((cat["mastered"] / cat["total"]) * 100, 1) if cat["total"] else 0.0
+        )
+        categories.append(cat)
+
+    return {
+        "overall": {
+            "total_questions": total_questions,
+            "mastery_target": MASTERY_STREAK_TARGET,
+            "mastered_count": mastered_count,
+            "in_progress_count": in_progress_count,
+            "failed_active_count": failed_active_count,
+            "unseen_count": unseen_count,
+            "previously_missed_count": previously_missed_count,
+            "bookmarked_count": bookmarked_count,
+            "readiness_pct": readiness_pct,
+            "total_attempts": total_attempts,
+            "total_correct": total_correct,
+            "total_wrong": total_wrong,
+            "accuracy_pct": accuracy_pct,
+            "is_exam_ready": total_questions > 0 and mastered_count == total_questions,
+        },
+        "categories": categories,
+        "images_status": get_images_status(images_dir),
+    }
+
+
+def _apply_cooldown(
+    rows: list[sqlite3.Row],
+    exclude_ids: Sequence[int],
+    max_cooldown: int = DEFAULT_COOLDOWN,
+) -> list[sqlite3.Row]:
+    """Filter out recently asked question IDs while always leaving >= 1 candidate."""
+    if len(rows) <= 1 or not exclude_ids:
+        return rows
+
+    k = min(max_cooldown, len(rows) - 1)
+    recent = set(exclude_ids[-k:])
+    filtered = [r for r in rows if int(r["id"]) not in recent]
+    if filtered:
+        return filtered
+
+    # Fallback: at least avoid repeating the immediately previous question.
+    last_id = exclude_ids[-1]
+    fallback = [r for r in rows if int(r["id"]) != last_id]
+    return fallback if fallback else rows
+
+
+def select_next_question(
+    conn: sqlite3.Connection,
+    images_dir: Path,
+    mode: str = "smart",
+    exclude_ids: Sequence[int] = (),
+    rng: random.Random | None = None,
+) -> dict[str, Any]:
+    """Pick the next question using smart weighted randomization, failed-only, or bookmarked drill."""
+    if mode not in ("smart", "failed", "bookmarked"):
+        raise ValueError(f"Unsupported study mode: {mode!r}")
+
+    chooser = rng if rng is not None else random.Random()
+
+    all_rows = conn.execute(
+        """
+        SELECT q.id, q.category_num, q.category_name, q.question_text, q.question_text_de,
+               q.options_json, q.options_de_json, q.correct_answers_json, q.image_filename,
+               p.consecutive_correct, p.total_attempts, p.total_correct,
+               p.total_wrong, p.needs_remediation, p.last_result,
+               p.last_answered_at, p.mastered_at, p.is_bookmarked, p.bookmarked_at
+        FROM questions q
+        JOIN question_progress p ON q.id = p.question_id
+        ORDER BY q.id ASC
+        """
+    ).fetchall()
+
+    unmastered = [
+        r for r in all_rows if int(r["consecutive_correct"]) < MASTERY_STREAK_TARGET
+    ]
+    active_failed = [r for r in unmastered if bool(r["needs_remediation"])]
+    bookmarked = [r for r in all_rows if bool(r["is_bookmarked"])]
+
+    if mode == "bookmarked":
+        if not bookmarked:
+            return {
+                "mode": "bookmarked",
+                "question": None,
+                "progress": None,
+                "pool_remaining": 0,
+                "failed_remaining": len(active_failed),
+                "bookmarked_remaining": 0,
+                "all_mastered": len(unmastered) == 0 and len(all_rows) > 0,
+                "all_cleared": True,
+            }
+        candidates = _apply_cooldown(bookmarked, exclude_ids)
+        weights = [
+            2 if int(r["consecutive_correct"]) < MASTERY_STREAK_TARGET else 1
+            for r in candidates
+        ]
+        chosen = chooser.choices(candidates, weights=weights, k=1)[0]
+        return {
+            "mode": "bookmarked",
+            "question": _row_to_question_dict(chosen, images_dir, include_answers=False),
+            "progress": _row_to_progress_dict(chosen),
+            "pool_remaining": len(bookmarked),
+            "failed_remaining": len(active_failed),
+            "bookmarked_remaining": len(bookmarked),
+            "all_mastered": len(unmastered) == 0 and len(all_rows) > 0,
+            "all_cleared": False,
+        }
+
+    if mode == "failed":
+        if not active_failed:
+            return {
+                "mode": "failed",
+                "question": None,
+                "progress": None,
+                "pool_remaining": 0,
+                "failed_remaining": 0,
+                "bookmarked_remaining": len(bookmarked),
+                "all_mastered": len(unmastered) == 0 and len(all_rows) > 0,
+                "all_cleared": True,
+            }
+        candidates = _apply_cooldown(active_failed, exclude_ids)
+        weights = [1 + min(int(r["total_wrong"]), 5) for r in candidates]
+        chosen = chooser.choices(candidates, weights=weights, k=1)[0]
+        return {
+            "mode": "failed",
+            "question": _row_to_question_dict(chosen, images_dir, include_answers=False),
+            "progress": _row_to_progress_dict(chosen),
+            "pool_remaining": len(active_failed),
+            "failed_remaining": len(active_failed),
+            "bookmarked_remaining": len(bookmarked),
+            "all_mastered": False,
+            "all_cleared": False,
+        }
+
+    # Smart mode
+    if not unmastered:
+        if not all_rows:
+            return {
+                "mode": "smart",
+                "question": None,
+                "progress": None,
+                "pool_remaining": 0,
+                "failed_remaining": 0,
+                "bookmarked_remaining": 0,
+                "all_mastered": False,
+                "all_cleared": True,
+            }
+        # All 197 mastered -> Bonus review weighted toward historically missed items
+        candidates = _apply_cooldown(all_rows, exclude_ids)
+        weights = [3 if int(r["total_wrong"]) > 0 else 1 for r in candidates]
+        chosen = chooser.choices(candidates, weights=weights, k=1)[0]
+        return {
+            "mode": "smart",
+            "question": _row_to_question_dict(chosen, images_dir, include_answers=False),
+            "progress": _row_to_progress_dict(chosen),
+            "pool_remaining": 0,
+            "failed_remaining": 0,
+            "bookmarked_remaining": len(bookmarked),
+            "all_mastered": True,
+            "all_cleared": True,
+        }
+
+    candidates = _apply_cooldown(unmastered, exclude_ids)
+    weights = []
+    for r in candidates:
+        if bool(r["needs_remediation"]):
+            weights.append(WEIGHT_FAILED)
+        elif int(r["consecutive_correct"]) > 0:
+            weights.append(WEIGHT_IN_PROGRESS)
+        else:
+            weights.append(WEIGHT_UNSEEN)
+
+    chosen = chooser.choices(candidates, weights=weights, k=1)[0]
+    return {
+        "mode": "smart",
+        "question": _row_to_question_dict(chosen, images_dir, include_answers=False),
+        "progress": _row_to_progress_dict(chosen),
+        "pool_remaining": len(unmastered),
+        "failed_remaining": len(active_failed),
+        "bookmarked_remaining": len(bookmarked),
+        "all_mastered": False,
+        "all_cleared": len(active_failed) == 0,
+    }
+
+
+def evaluate_answer(
+    conn: sqlite3.Connection,
+    question_id: int,
+    selected_options: Sequence[str],
+) -> dict[str, Any]:
+    """Grade a multi-select submission and update mastery/mistake tracking atomically."""
+    row = conn.execute(
+        """
+        SELECT q.id, q.options_json, q.correct_answers_json,
+               p.consecutive_correct, p.total_attempts, p.total_correct,
+               p.total_wrong, p.needs_remediation, p.last_result,
+               p.last_answered_at, p.mastered_at, p.is_bookmarked, p.bookmarked_at
+        FROM questions q
+        JOIN question_progress p ON q.id = p.question_id
+        WHERE q.id = ?
+        """,
+        (int(question_id),),
+    ).fetchone()
+
+    if row is None:
+        raise LookupError(f"Question {question_id} not found")
+
+    options: dict[str, str] = json.loads(row["options_json"])
+    correct_answers: list[str] = sorted(json.loads(row["correct_answers_json"]))
+
+    normalized = sorted({str(opt).strip().upper() for opt in selected_options if str(opt).strip()})
+    if not normalized:
+        raise ValueError("Please select at least one answer option.")
+    invalid = [opt for opt in normalized if opt not in options]
+    if invalid:
+        raise ValueError(f"Invalid option(s) for question {question_id}: {invalid}")
+
+    is_correct = normalized == correct_answers
+    now = _utc_now_iso()
+
+    prev_streak = int(row["consecutive_correct"])
+    prev_attempts = int(row["total_attempts"])
+    prev_correct = int(row["total_correct"])
+    prev_wrong = int(row["total_wrong"])
+    was_failed = bool(row["needs_remediation"])
+    was_mastered = prev_streak >= MASTERY_STREAK_TARGET
+
+    new_attempts = prev_attempts + 1
+    if is_correct:
+        new_streak = prev_streak + 1
+        new_correct = prev_correct + 1
+        new_wrong = prev_wrong
+        newly_mastered = (not was_mastered) and (new_streak >= MASTERY_STREAK_TARGET)
+        new_needs_remediation = 0 if new_streak >= MASTERY_STREAK_TARGET else int(was_failed)
+        cleared_from_failed = was_failed and (new_needs_remediation == 0)
+        new_mastered_at = now if newly_mastered else row["mastered_at"]
+        last_result = "correct"
+    else:
+        new_streak = 0
+        new_correct = prev_correct
+        new_wrong = prev_wrong + 1
+        newly_mastered = False
+        new_needs_remediation = 1
+        cleared_from_failed = False
+        new_mastered_at = None
+        last_result = "wrong"
+
+    with conn:
+        conn.execute(
+            """
+            UPDATE question_progress
+            SET consecutive_correct = ?,
+                total_attempts = ?,
+                total_correct = ?,
+                total_wrong = ?,
+                needs_remediation = ?,
+                last_result = ?,
+                last_answered_at = ?,
+                mastered_at = ?
+            WHERE question_id = ?
+            """,
+            (
+                new_streak,
+                new_attempts,
+                new_correct,
+                new_wrong,
+                new_needs_remediation,
+                last_result,
+                now,
+                new_mastered_at,
+                int(question_id),
+            ),
+        )
+        conn.execute(
+            """
+            INSERT INTO attempt_history (question_id, selected_answers_json, is_correct, answered_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                int(question_id),
+                json.dumps(normalized, ensure_ascii=False),
+                1 if is_correct else 0,
+                now,
+            ),
+        )
+
+    return {
+        "question_id": int(question_id),
+        "is_correct": is_correct,
+        "selected": normalized,
+        "correct_answers": correct_answers,
+        "newly_mastered": newly_mastered,
+        "cleared_from_failed": cleared_from_failed,
+        "progress": {
+            "consecutive_correct": new_streak,
+            "mastery_target": MASTERY_STREAK_TARGET,
+            "is_mastered": new_streak >= MASTERY_STREAK_TARGET,
+            "total_attempts": new_attempts,
+            "total_correct": new_correct,
+            "total_wrong": new_wrong,
+            "needs_remediation": bool(new_needs_remediation),
+            "last_result": last_result,
+            "last_answered_at": now,
+            "mastered_at": new_mastered_at,
+            "is_bookmarked": bool(row["is_bookmarked"]),
+            "bookmarked_at": row["bookmarked_at"],
+        },
+    }
+
+
+def toggle_bookmark(
+    conn: sqlite3.Connection,
+    question_id: int,
+    bookmarked: bool | None = None,
+) -> dict[str, Any]:
+    """Bookmark or unbookmark a question for later review."""
+    row = conn.execute(
+        "SELECT question_id, is_bookmarked FROM question_progress WHERE question_id = ?",
+        (int(question_id),),
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"Question {question_id} not found")
+
+    target_state = (not bool(row["is_bookmarked"])) if bookmarked is None else bool(bookmarked)
+    ts = _utc_now_iso() if target_state else None
+
+    with conn:
+        conn.execute(
+            """
+            UPDATE question_progress
+            SET is_bookmarked = ?,
+                bookmarked_at = ?
+            WHERE question_id = ?
+            """,
+            (1 if target_state else 0, ts, int(question_id)),
+        )
+
+    total_bookmarked = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM question_progress WHERE is_bookmarked = 1"
+        ).fetchone()[0]
+    )
+
+    return {
+        "question_id": int(question_id),
+        "is_bookmarked": target_state,
+        "bookmarked_at": ts,
+        "bookmarked_count": total_bookmarked,
+    }
+
+
+def get_bookmarked_questions(
+    conn: sqlite3.Connection,
+    images_dir: Path,
+) -> dict[str, Any]:
+    """Return all bookmarked questions ordered most-recently-saved first."""
+    rows = conn.execute(
+        """
+        SELECT q.id, q.category_num, q.category_name, q.question_text, q.question_text_de,
+               q.options_json, q.options_de_json, q.correct_answers_json, q.image_filename,
+               p.consecutive_correct, p.total_attempts, p.total_correct,
+               p.total_wrong, p.needs_remediation, p.last_result,
+               p.last_answered_at, p.mastered_at, p.is_bookmarked, p.bookmarked_at
+        FROM questions q
+        JOIN question_progress p ON q.id = p.question_id
+        WHERE p.is_bookmarked = 1
+        ORDER BY p.bookmarked_at DESC, q.id ASC
+        """
+    ).fetchall()
+
+    items = [
+        {
+            "question": _row_to_question_dict(r, images_dir, include_answers=True),
+            "progress": _row_to_progress_dict(r),
+        }
+        for r in rows
+    ]
+    return {
+        "count": len(items),
+        "items": items,
+    }
+
+
+def get_failed_questions(
+    conn: sqlite3.Connection,
+    images_dir: Path,
+    scope: str = "active",
+) -> dict[str, Any]:
+    """Return active failed questions (needs_remediation=1) or all ever-missed questions."""
+    if scope not in ("active", "all"):
+        raise ValueError(f"Unsupported scope: {scope!r}")
+
+    active_count = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM question_progress WHERE needs_remediation = 1"
+        ).fetchone()[0]
+    )
+    all_count = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM question_progress WHERE total_wrong > 0"
+        ).fetchone()[0]
+    )
+
+    where_clause = (
+        "p.needs_remediation = 1" if scope == "active" else "p.total_wrong > 0"
+    )
+    rows = conn.execute(
+        f"""
+        SELECT q.id, q.category_num, q.category_name, q.question_text, q.question_text_de,
+               q.options_json, q.options_de_json, q.correct_answers_json, q.image_filename,
+               p.consecutive_correct, p.total_attempts, p.total_correct,
+               p.total_wrong, p.needs_remediation, p.last_result,
+               p.last_answered_at, p.mastered_at, p.is_bookmarked, p.bookmarked_at
+        FROM questions q
+        JOIN question_progress p ON q.id = p.question_id
+        WHERE {where_clause}
+        ORDER BY p.needs_remediation DESC, p.total_wrong DESC,
+                 p.last_answered_at DESC, q.id ASC
+        """
+    ).fetchall()
+
+    items = [
+        {
+            "question": _row_to_question_dict(r, images_dir, include_answers=True),
+            "progress": _row_to_progress_dict(r),
+        }
+        for r in rows
+    ]
+    return {
+        "scope": scope,
+        "active_count": active_count,
+        "all_count": all_count,
+        "items": items,
+    }

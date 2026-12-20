@@ -1,0 +1,166 @@
+"""Flask HTTP routes and JSON REST API for the NRW Sachkundenachweis study app."""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+from flask import (
+    Blueprint,
+    current_app,
+    g,
+    jsonify,
+    render_template,
+    request,
+    send_from_directory,
+)
+
+from .db import reset_progress
+from .engine import (
+    evaluate_answer,
+    get_bookmarked_questions,
+    get_dashboard_stats,
+    get_failed_questions,
+    get_images_status,
+    select_next_question,
+    toggle_bookmark,
+)
+from .pdf_extractor import extract_question_images
+
+bp = Blueprint("main", __name__)
+
+
+@bp.get("/")
+def index() -> str:
+    return render_template("index.html")
+
+
+@bp.get("/images/<path:filename>")
+def serve_question_image(filename: str):
+    images_dir: Path = current_app.config["IMAGES_DIR"]
+    return send_from_directory(str(images_dir), filename)
+
+
+@bp.get("/api/dashboard")
+def api_dashboard():
+    stats = get_dashboard_stats(g.db, current_app.config["IMAGES_DIR"])
+    return jsonify(stats)
+
+
+@bp.get("/api/study/next")
+def api_study_next():
+    mode = request.args.get("mode", "smart").strip().lower()
+    raw_exclude = request.args.get("exclude", "")
+    exclude_ids: list[int] = []
+    for token in raw_exclude.split(","):
+        token = token.strip()
+        if token.isdigit():
+            exclude_ids.append(int(token))
+
+    try:
+        payload = select_next_question(
+            g.db,
+            current_app.config["IMAGES_DIR"],
+            mode=mode,
+            exclude_ids=exclude_ids,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    return jsonify(payload)
+
+
+@bp.post("/api/study/answer")
+def api_study_answer():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Invalid JSON body."}), 400
+
+    question_id = body.get("question_id")
+    selected = body.get("selected")
+
+    if not isinstance(question_id, int) or isinstance(question_id, bool):
+        return jsonify({"error": "question_id must be an integer."}), 400
+    if not isinstance(selected, list):
+        return jsonify({"error": "selected must be a list of option letters."}), 400
+
+    try:
+        result = evaluate_answer(g.db, question_id, selected)
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    return jsonify(result)
+
+
+@bp.get("/api/failed")
+def api_failed():
+    scope = request.args.get("scope", "active").strip().lower()
+    try:
+        payload = get_failed_questions(
+            g.db,
+            current_app.config["IMAGES_DIR"],
+            scope=scope,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(payload)
+
+
+@bp.get("/api/bookmarks")
+def api_bookmarks():
+    payload = get_bookmarked_questions(g.db, current_app.config["IMAGES_DIR"])
+    return jsonify(payload)
+
+
+@bp.post("/api/bookmarks/<int:question_id>")
+def api_toggle_bookmark(question_id: int):
+    body = request.get_json(silent=True)
+    explicit: bool | None = None
+    if isinstance(body, dict) and "bookmarked" in body:
+        if not isinstance(body["bookmarked"], bool):
+            return jsonify({"error": "bookmarked must be a boolean."}), 400
+        explicit = body["bookmarked"]
+
+    try:
+        result = toggle_bookmark(g.db, question_id, bookmarked=explicit)
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+
+    return jsonify(result)
+
+
+@bp.post("/api/import-pdf")
+def api_import_pdf():
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return jsonify({"error": "Please choose a PDF file to upload."}), 400
+
+    if not uploaded.filename.lower().endswith(".pdf"):
+        return jsonify({"error": "File must be a .pdf document."}), 400
+
+    images_dir: Path = current_app.config["IMAGES_DIR"]
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_pdf = Path(tmpdir) / "questions.pdf"
+        uploaded.save(str(tmp_pdf))
+        try:
+            extracted = extract_question_images(tmp_pdf, images_dir)
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    return jsonify(
+        {
+            "extracted": extracted,
+            "images_status": get_images_status(images_dir),
+        }
+    )
+
+
+@bp.post("/api/progress/reset")
+def api_progress_reset():
+    body = request.get_json(silent=True)
+    clear_bookmarks = bool(isinstance(body, dict) and body.get("clear_bookmarks"))
+    reset_progress(g.db, clear_bookmarks=clear_bookmarks)
+    stats = get_dashboard_stats(g.db, current_app.config["IMAGES_DIR"])
+    return jsonify({"ok": True, "dashboard": stats})
