@@ -2,24 +2,35 @@
   "use strict";
 
   const RING_CIRCUMFERENCE = 2 * Math.PI * 58;
+  const DISPLAY_LETTERS = ["A", "B", "C", "D", "E", "F"];
 
   const state = {
     view: "dashboard",
     studyMode: "smart",
+    studyCategory: null,
     failedScope: "active",
     currentQuestion: null,
     currentProgress: null,
+    currentOptionOrder: [],
     selectedOptions: new Set(),
     submitted: false,
     submitting: false,
     loadingNext: false,
     recentIds: [],
+    settings: {
+      mastery_target: 2,
+      show_german: true,
+      shuffle_options: true,
+      exam_question_count: 30,
+      exam_duration_minutes: 20,
+    },
   };
 
   const examState = {
     active: false,
     grading: false,
     questions: [],
+    optionOrders: {},
     answers: {},
     index: 0,
     durationSeconds: 1200,
@@ -48,6 +59,8 @@
     }
     const icon = $("theme-toggle-icon");
     if (icon) icon.textContent = isDark ? "☀️" : "🌙";
+    const darkToggle = $("setting-dark-theme");
+    if (darkToggle) darkToggle.checked = isDark;
     try {
       localStorage.setItem("sachkunde_theme", theme);
     } catch (_e) {}
@@ -74,6 +87,29 @@
 
   function pluralize(count, singular, plural = `${singular}s`) {
     return `${count} ${count === 1 ? singular : plural}`;
+  }
+
+  function getOptionOrder(optionsObj) {
+    const keys = Object.keys(optionsObj || {}).sort();
+    if (!state.settings.shuffle_options || keys.length <= 1) {
+      return keys;
+    }
+    const shuffled = [...keys];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+
+  function mapCanonicalToDisplayLetters(canonicalLetters, optionOrder) {
+    const order = optionOrder && optionOrder.length > 0 ? optionOrder : [...canonicalLetters].sort();
+    return canonicalLetters
+      .map((canonical) => {
+        const idx = order.indexOf(canonical);
+        return idx >= 0 ? DISPLAY_LETTERS[idx] || canonical : canonical;
+      })
+      .sort();
   }
 
   function bookmarkSvg() {
@@ -114,12 +150,17 @@
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.view === viewName);
     });
+    const settingsBtn = $("btn-open-settings");
+    if (settingsBtn) {
+      settingsBtn.classList.toggle("is-active", viewName === "settings");
+    }
     window.scrollTo({ top: 0, behavior: "instant" });
 
     if (viewName === "dashboard") {
       loadDashboard();
     } else if (viewName === "study") {
       if (opts.mode) state.studyMode = opts.mode;
+      if ("category" in opts) state.studyCategory = opts.category;
       if (opts.reload !== false) loadNextQuestion();
     } else if (viewName === "failed") {
       if (opts.scope) state.failedScope = opts.scope;
@@ -128,6 +169,10 @@
       loadSavedList();
     } else if (viewName === "exam") {
       renderExamView();
+    } else if (viewName === "settings") {
+      loadSettings();
+      const fb = $("settings-reset-feedback");
+      if (fb) fb.classList.add("is-hidden");
     }
   }
 
@@ -163,23 +208,25 @@
     $("hero-ring-fill").style.strokeDashoffset = String(offset);
     $("hero-readiness-pct").textContent = `${Math.round(pct)}%`;
 
+    const target = o.mastery_target || state.settings.mastery_target || 2;
+    const masteryPhrase = formatMasteryPhrase(target);
     const remaining = o.total_questions - o.mastered_count;
     if (o.is_exam_ready) {
       $("hero-eyebrow").textContent = "All 197 Questions Mastered";
       $("hero-title").textContent = "You are Exam Ready!";
       $("hero-subtitle").innerHTML =
-        "You answered every single question correctly <strong>twice in a row</strong>. Use Smart Study anytime for bonus review.";
+        `You answered every single question correctly <strong>${masteryPhrase}</strong>. Use Smart Study anytime for bonus review.`;
       $("btn-start-smart").textContent = "Bonus Review";
     } else if (o.total_attempts === 0) {
       $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
       $("hero-title").textContent = "Ready to start studying?";
       $("hero-subtitle").innerHTML =
-        "Answer each of the 197 questions correctly <strong>twice in a row</strong> to reach 100% exam readiness.";
+        `Answer each of the 197 questions correctly <strong>${masteryPhrase}</strong> to reach 100% exam readiness.`;
       $("btn-start-smart").textContent = "Start Smart Study";
     } else {
       $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
       $("hero-title").textContent = `${o.mastered_count} of ${o.total_questions} questions mastered`;
-      $("hero-subtitle").innerHTML = `<strong>${pluralize(remaining, "question")}</strong> left to answer correctly twice in a row${
+      $("hero-subtitle").innerHTML = `<strong>${pluralize(remaining, "question")}</strong> left to answer correctly ${masteryPhrase}${
         o.failed_active_count > 0
           ? ` — including <strong>${pluralize(o.failed_active_count, "failed question")}</strong> queued for retry.`
           : "."
@@ -193,6 +240,20 @@
     $("hero-saved-count").textContent = String(o.bookmarked_count);
     $("btn-open-saved-hero").classList.toggle("is-hidden", o.bookmarked_count === 0);
 
+    if ($("kpi-mastered-label")) $("kpi-mastered-label").textContent = `Mastered (${target}/${target})`;
+    if ($("kpi-mastered-meta")) {
+      $("kpi-mastered-meta").textContent = target === 1 ? "1 correct answer" : `${target} consecutive right`;
+    }
+    if ($("kpi-in-progress-label")) {
+      $("kpi-in-progress-label").textContent = target === 2 ? "In Progress (1/2)" : `In Progress (<${target})`;
+    }
+    if ($("kpi-in-progress-meta")) {
+      $("kpi-in-progress-meta").textContent =
+        target === 1 ? "Instant mastery enabled" : `Needs ${target} in a row`;
+    }
+    if ($("leg-progress-label")) {
+      $("leg-progress-label").textContent = target === 2 ? "In Progress 1/2" : "In Progress";
+    }
     $("kpi-mastered").textContent = `${o.mastered_count} / ${o.total_questions}`;
     $("kpi-in-progress").textContent = String(o.in_progress_count);
     $("kpi-failed").textContent = String(o.failed_active_count);
@@ -211,7 +272,8 @@
     $("leg-failed").textContent = String(o.failed_active_count);
     $("leg-unseen").textContent = String(o.unseen_count);
 
-    $("category-grid").innerHTML = data.categories
+    const grid = $("category-grid");
+    grid.innerHTML = data.categories
       .map((c) => {
         const mPct = (c.mastered / c.total) * 100;
         const pPct = (c.in_progress / c.total) * 100;
@@ -221,12 +283,12 @@
             ? `<span class="cat-failed-tag">${c.failed_active} failed</span>`
             : "";
         return `
-          <div class="cat-item">
+          <button class="cat-item cat-item-clickable" type="button" data-cat-num="${c.category_num}">
             <div class="cat-top">
               <span class="cat-name">${c.category_num}. ${escapeHtml(c.category_name)}</span>
               <span class="cat-counts">
                 ${failedPill}
-                <span>${c.mastered}/${c.total}</span>
+                <span>${c.mastered}/${c.total} →</span>
               </span>
             </div>
             <div class="cat-bar">
@@ -234,10 +296,54 @@
               <div class="seg seg-progress" style="width:${pPct}%"></div>
               <div class="seg seg-failed" style="width:${fPct}%"></div>
             </div>
-          </div>
+          </button>
         `;
       })
       .join("");
+
+    grid.querySelectorAll(".cat-item-clickable").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catNum = Number(btn.dataset.catNum);
+        switchView("study", { mode: "category", category: catNum });
+      });
+    });
+  }
+
+  // ==================== QUICK SEARCH (EN / DE / #ID) ====================
+  let searchDebounceId = null;
+
+  async function runDashboardSearch(rawQuery) {
+    const q = rawQuery.trim();
+    const clearBtn = $("btn-search-clear");
+    const metaEl = $("search-results-meta");
+    const listEl = $("search-results-list");
+
+    clearBtn.classList.toggle("is-hidden", q.length === 0);
+    if (!q) {
+      metaEl.classList.add("is-hidden");
+      listEl.innerHTML = "";
+      return;
+    }
+
+    try {
+      const data = await apiFetch(`/api/questions/search?q=${encodeURIComponent(q)}`);
+      metaEl.classList.remove("is-hidden");
+      metaEl.textContent =
+        data.count === 0
+          ? `No questions matching "${data.query}".`
+          : `Found ${pluralize(data.count, "question")} matching "${data.query}"`;
+
+      listEl.innerHTML = data.items
+        .map((item) => buildReviewCardHtml(item, "search"))
+        .join("");
+      wireReviewCardActions(listEl, (btn, res) => {
+        btn.classList.toggle("is-bookmarked", res.is_bookmarked);
+        btn.setAttribute("aria-pressed", String(res.is_bookmarked));
+        btn.querySelector("span").textContent = res.is_bookmarked ? "Saved" : "Save";
+      });
+    } catch (err) {
+      console.error("Search failed:", err);
+    }
   }
 
   // ==================== STUDY QUIZ ====================
@@ -253,7 +359,11 @@
     $("btn-next-question").classList.add("is-hidden");
 
     const excludeParam = state.recentIds.slice(-4).join(",");
-    const url = `/api/study/next?mode=${encodeURIComponent(state.studyMode)}&exclude=${encodeURIComponent(excludeParam)}`;
+    const catParam =
+      state.studyMode === "category" && state.studyCategory
+        ? `&category=${encodeURIComponent(state.studyCategory)}`
+        : "";
+    const url = `/api/study/next?mode=${encodeURIComponent(state.studyMode)}&exclude=${encodeURIComponent(excludeParam)}${catParam}`;
 
     try {
       const data = await apiFetch(url);
@@ -273,9 +383,17 @@
     const qCard = $("question-card");
 
     updateNavBadges(data.failed_remaining, data.bookmarked_remaining);
-    modePill.classList.remove("is-failed-mode", "is-saved-mode");
+    modePill.classList.remove("is-failed-mode", "is-saved-mode", "is-category-mode");
 
-    if (state.studyMode === "failed") {
+    if (state.studyMode === "category") {
+      modePill.textContent = `Topic ${data.category_num} · ${data.category_name}`;
+      modePill.classList.add("is-category-mode");
+      switchBtn.textContent = "Smart Study";
+      switchBtn.classList.remove("is-hidden");
+      $("study-remaining-text").textContent = data.all_mastered
+        ? "Topic mastered! (Bonus review)"
+        : `${pluralize(data.pool_remaining, "unmastered")} left in topic`;
+    } else if (state.studyMode === "failed") {
       modePill.textContent = "Failed Questions Drill";
       modePill.classList.add("is-failed-mode");
       switchBtn.textContent = "Smart Study";
@@ -322,7 +440,7 @@
       } else {
         $("study-empty-title").textContent = "All failed questions cleared!";
         $("study-empty-text").textContent =
-          "You answered every previously failed question correctly twice in a row.";
+          `You answered every previously failed question correctly ${formatMasteryPhrase(state.settings.mastery_target)}.`;
       }
       return;
     }
@@ -356,22 +474,24 @@
     const banner = $("q-history-banner");
     banner.className = "history-banner";
 
+    const target = progress.mastery_target || state.settings.mastery_target || 2;
     if (progress.total_wrong > 0 && progress.needs_remediation) {
       banner.classList.add("is-failed");
-      const needed = Math.max(progress.mastery_target - progress.consecutive_correct, 1);
+      const needed = Math.max(target - progress.consecutive_correct, 1);
       banner.innerHTML =
-        `<span>⚠</span><span>You got this question wrong <strong>${pluralize(progress.total_wrong, "time")}</strong> before · Streak: <strong>${progress.consecutive_correct}/${progress.mastery_target}</strong> (${needed} more right in a row to clear).</span>`;
+        `<span>⚠</span><span>You got this question wrong <strong>${pluralize(progress.total_wrong, "time")}</strong> before · Streak: <strong>${progress.consecutive_correct}/${target}</strong> (${needed} more right in a row to clear).</span>`;
     } else if (progress.total_wrong > 0 && progress.is_mastered) {
       banner.classList.add("is-warn-mastered");
       banner.innerHTML =
-        `<span>★</span><span>Mastered (2/2) · Previously missed <strong>${pluralize(progress.total_wrong, "time")}</strong>.</span>`;
-    } else if (progress.consecutive_correct === 1) {
+        `<span>★</span><span>Mastered (${target}/${target}) · Previously missed <strong>${pluralize(progress.total_wrong, "time")}</strong>.</span>`;
+    } else if (progress.consecutive_correct > 0 && !progress.is_mastered) {
       banner.classList.add("is-progress");
+      const needed = Math.max(target - progress.consecutive_correct, 1);
       banner.innerHTML =
-        `<span>✓</span><span>Answered correctly once (<strong>1/2</strong>) — get it right one more time to master!</span>`;
+        `<span>✓</span><span>Current streak: <strong>${progress.consecutive_correct}/${target}</strong> — get it right ${pluralize(needed, "more time")} in a row to master!</span>`;
     } else if (progress.is_mastered) {
       banner.classList.add("is-mastered");
-      banner.innerHTML = `<span>✓</span><span>Mastered (2/2) · Bonus review.</span>`;
+      banner.innerHTML = `<span>✓</span><span>Mastered (${target}/${target}) · Bonus review.</span>`;
     } else {
       banner.classList.add("is-hidden");
     }
@@ -406,19 +526,21 @@
     }
 
     const optionsEl = $("q-options");
-    const letters = Object.keys(q.options).sort();
+    const letters = getOptionOrder(q.options);
+    state.currentOptionOrder = letters;
     const optsDe = q.options_de || {};
     optionsEl.innerHTML = letters
-      .map((letter) => {
-        const deLine = optsDe[letter]
-          ? `<span class="opt-de">${escapeHtml(optsDe[letter])}</span>`
+      .map((canonicalLetter, idx) => {
+        const displayLetter = DISPLAY_LETTERS[idx] || canonicalLetter;
+        const deLine = optsDe[canonicalLetter]
+          ? `<span class="opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
           : "";
         return `
-          <button class="option-btn" type="button" data-letter="${letter}" aria-pressed="false">
+          <button class="option-btn" type="button" data-letter="${canonicalLetter}" data-display-letter="${displayLetter}" aria-pressed="false">
             <span class="opt-check" aria-hidden="true">✓</span>
-            <span class="opt-letter">${letter}.</span>
+            <span class="opt-letter">${displayLetter}.</span>
             <span class="opt-body">
-              <span class="opt-en">${escapeHtml(q.options[letter])}</span>
+              <span class="opt-en">${escapeHtml(q.options[canonicalLetter])}</span>
               ${deLine}
             </span>
           </button>
@@ -538,31 +660,40 @@
     const fb = $("q-feedback");
     fb.className = `feedback-box ${result.is_correct ? "is-correct" : "is-wrong"}`;
 
+    const target = result.progress.mastery_target || state.settings.mastery_target || 2;
+    const streak = result.progress.consecutive_correct;
+    const needed = Math.max(target - streak, 1);
+    const masteryPhrase = formatMasteryPhrase(target);
+
     if (result.is_correct) {
       let title = "✓ Correct!";
       let detail = "";
       if (result.cleared_from_failed) {
-        title = "✓ Correct — Cleared & Mastered (2/2)!";
-        detail = "Great recovery! You nailed this previously missed question twice in a row.";
+        title = `✓ Correct — Cleared & Mastered (${target}/${target})!`;
+        detail = `Great recovery! You nailed this previously missed question ${masteryPhrase}.`;
       } else if (result.newly_mastered) {
-        title = "✓ Correct — Mastered (2/2)!";
-        detail = "You have answered this question correctly twice in a row.";
+        title = `✓ Correct — Mastered (${target}/${target})!`;
+        detail = `You have answered this question correctly ${masteryPhrase}.`;
       } else if (result.progress.needs_remediation) {
-        detail = "Streak is now 1/2 — answer it right once more to clear it from Failed.";
+        detail = `Streak is now ${streak}/${target} — answer it right ${pluralize(needed, "more time")} in a row to clear it from Failed.`;
       } else if (result.progress.is_mastered) {
-        detail = "Bonus review correct — still mastered (2/2).";
+        detail = `Bonus review correct — still mastered (${target}/${target}).`;
       } else {
-        detail = "Streak is now 1/2 — get it right one more time to master this question.";
+        detail = `Streak is now ${streak}/${target} — get it right ${pluralize(needed, "more time")} in a row to master this question.`;
       }
       fb.innerHTML = `<div class="feedback-title">${title}</div><div class="feedback-detail">${detail}</div>`;
     } else {
-      const answerStr = result.correct_answers.join(", ");
+      const displayCorrect = mapCanonicalToDisplayLetters(
+        result.correct_answers,
+        state.currentOptionOrder
+      );
+      const answerStr = displayCorrect.join(", ");
       const missStr = pluralize(result.progress.total_wrong, "time");
       fb.innerHTML = `
-        <div class="feedback-title">✕ Not quite — Streak reset to 0/2</div>
+        <div class="feedback-title">✕ Not quite — Streak reset to 0/${target}</div>
         <div class="feedback-detail">
-          <strong>Correct answer${result.correct_answers.length > 1 ? "s" : ""}: ${escapeHtml(answerStr)}</strong><br/>
-          You have missed this question <strong>${missStr}</strong>. It will return during study until you answer it right twice in a row.
+          <strong>Correct answer${displayCorrect.length > 1 ? "s" : ""}: ${escapeHtml(answerStr)}</strong><br/>
+          You have missed this question <strong>${missStr}</strong>. It will return during study until you answer it right ${masteryPhrase}.
         </div>
       `;
     }
@@ -577,7 +708,7 @@
     const missBadge =
       p.total_wrong > 0 ? `<span class="badge-miss">Missed ${p.total_wrong}×</span>` : "";
     const streakBadge = p.is_mastered
-      ? `<span class="badge-streak is-mastered">✓ Mastered (2/2)</span>`
+      ? `<span class="badge-streak is-mastered">✓ Mastered (${p.mastery_target}/${p.mastery_target})</span>`
       : `<span class="badge-streak">Streak ${p.consecutive_correct}/${p.mastery_target}</span>`;
 
     const imgHtml =
@@ -692,7 +823,7 @@
       } else {
         $("failed-empty-title").textContent = "No failed questions yet!";
         $("failed-empty-desc").textContent =
-          "Any question you miss during Study will appear here with your miss count until you get it right twice in a row.";
+          `Any question you miss during Study will appear here with your miss count until you get it right ${formatMasteryPhrase(state.settings.mastery_target)}.`;
       }
       return;
     }
@@ -745,9 +876,49 @@
   }
 
   function renderExamView() {
-    $("exam-intro").classList.toggle("is-hidden", examState.active || Boolean(examState.results));
+    const showIntro = !examState.active && !examState.results;
+    $("exam-intro").classList.toggle("is-hidden", !showIntro);
     $("exam-active").classList.toggle("is-hidden", !examState.active);
     $("exam-results").classList.toggle("is-hidden", examState.active || !examState.results);
+    if (showIntro) {
+      loadExamHistory();
+    } else {
+      $("exam-history-card").classList.add("is-hidden");
+    }
+  }
+
+  async function loadExamHistory() {
+    try {
+      const data = await apiFetch("/api/exam/history");
+      const card = $("exam-history-card");
+      if (!data.items || data.items.length === 0) {
+        card.classList.add("is-hidden");
+        return;
+      }
+      card.classList.remove("is-hidden");
+      $("exam-history-summary").textContent =
+        `${data.passed_count}/${data.total_exams} passed · Best: ${data.best_score_pct}%`;
+      $("exam-history-list").innerHTML = data.items
+        .map((h) => {
+          const badge = h.passed
+            ? `<span class="badge-pass">PASSED</span>`
+            : `<span class="badge-miss">NOT PASSED</span>`;
+          const dt = h.completed_at ? new Date(h.completed_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+          const timeStr = h.timed_out ? `${formatTimeMMSS(h.elapsed_seconds)} (timeout)` : formatTimeMMSS(h.elapsed_seconds);
+          return `
+            <div class="exam-history-row">
+              <div class="exam-history-left">
+                ${badge}
+                <span class="exam-history-score">${h.correct_count} / ${h.total_questions} (${h.score_pct}%)</span>
+              </div>
+              <span class="exam-history-meta">${timeStr} · ${escapeHtml(dt)}</span>
+            </div>
+          `;
+        })
+        .join("");
+    } catch (err) {
+      console.error("Failed to load exam history:", err);
+    }
   }
 
   function updateExamTimerUI() {
@@ -766,8 +937,12 @@
     examState.grading = false;
     examState.results = null;
     try {
-      const data = await apiFetch("/api/exam/start?count=30");
+      const data = await apiFetch("/api/exam/start");
       examState.questions = data.questions || [];
+      examState.optionOrders = {};
+      for (const q of examState.questions) {
+        examState.optionOrders[q.id] = getOptionOrder(q.options);
+      }
       examState.answers = {};
       examState.index = 0;
       examState.durationSeconds = data.duration_seconds || 1200;
@@ -857,21 +1032,22 @@
     }
 
     const selectedSet = examState.answers[q.id] || new Set();
-    const letters = Object.keys(q.options).sort();
+    const letters = examState.optionOrders[q.id] || Object.keys(q.options).sort();
     const optsDe = q.options_de || {};
     const optionsEl = $("exam-options");
     optionsEl.innerHTML = letters
-      .map((letter) => {
-        const isSel = selectedSet.has(letter);
-        const deLine = optsDe[letter]
-          ? `<span class="opt-de">${escapeHtml(optsDe[letter])}</span>`
+      .map((canonicalLetter, idx) => {
+        const displayLetter = DISPLAY_LETTERS[idx] || canonicalLetter;
+        const isSel = selectedSet.has(canonicalLetter);
+        const deLine = optsDe[canonicalLetter]
+          ? `<span class="opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
           : "";
         return `
-          <button class="option-btn ${isSel ? "is-selected" : ""}" type="button" data-letter="${letter}" aria-pressed="${isSel}">
+          <button class="option-btn ${isSel ? "is-selected" : ""}" type="button" data-letter="${canonicalLetter}" data-display-letter="${displayLetter}" aria-pressed="${isSel}">
             <span class="opt-check" aria-hidden="true">✓</span>
-            <span class="opt-letter">${letter}.</span>
+            <span class="opt-letter">${displayLetter}.</span>
             <span class="opt-body">
-              <span class="opt-en">${escapeHtml(q.options[letter])}</span>
+              <span class="opt-en">${escapeHtml(q.options[canonicalLetter])}</span>
               ${deLine}
             </span>
           </button>
@@ -933,6 +1109,8 @@
         body: JSON.stringify({
           question_ids: examState.questions.map((q) => q.id),
           answers: answersPayload,
+          elapsed_seconds: elapsed,
+          timed_out: timedOut,
         }),
       });
       results.elapsed_seconds = elapsed;
@@ -958,7 +1136,7 @@
     $("exam-result-badge").textContent = r.passed ? "PASSED" : "NOT PASSED";
     $("exam-result-score").textContent = `${r.correct_count} / ${r.total_questions} (${r.score_pct}%)`;
     const timeNote = r.timed_out
-      ? "Time expired (20:00)"
+      ? `Time expired (${formatTimeMMSS(r.elapsed_seconds)})`
       : `Completed in ${formatTimeMMSS(r.elapsed_seconds)}`;
     const unansNote = r.unanswered_count > 0 ? ` · ${r.unanswered_count} unanswered` : "";
     $("exam-result-meta").textContent =
@@ -1001,11 +1179,12 @@
             : "";
 
         const optsDe = q.options_de || {};
-        const optsHtml = Object.keys(q.options)
-          .sort()
-          .map((letter) => {
-            const isRight = correctSet.has(letter);
-            const isPicked = selectedSet.has(letter);
+        const order = examState.optionOrders[q.id] || Object.keys(q.options).sort();
+        const optsHtml = order
+          .map((canonicalLetter, optIdx) => {
+            const displayLetter = DISPLAY_LETTERS[optIdx] || canonicalLetter;
+            const isRight = correctSet.has(canonicalLetter);
+            const isPicked = selectedSet.has(canonicalLetter);
             let cls = "review-opt";
             let sym = "•";
             if (isRight && isPicked) {
@@ -1018,14 +1197,14 @@
               cls += " is-wrong-pick";
               sym = "✕";
             }
-            const deLine = optsDe[letter]
-              ? `<span class="review-opt-de">${escapeHtml(optsDe[letter])}</span>`
+            const deLine = optsDe[canonicalLetter]
+              ? `<span class="review-opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
               : "";
             return `
               <div class="${cls}">
                 <span>${sym}</span>
                 <span class="review-opt-text">
-                  <span><strong>${letter}.</strong> ${escapeHtml(q.options[letter])}</span>
+                  <span><strong>${displayLetter}.</strong> ${escapeHtml(q.options[canonicalLetter])}</span>
                   ${deLine}
                 </span>
               </div>
@@ -1149,6 +1328,29 @@
       });
     });
 
+    $("btn-open-settings").addEventListener("click", () => switchView("settings"));
+    $("btn-settings-back-dash").addEventListener("click", () => switchView("dashboard"));
+    $("setting-mastery-target").addEventListener("change", (e) => {
+      saveSettingPatch({ mastery_target: Number(e.target.value) });
+    });
+    $("setting-show-german").addEventListener("change", (e) => {
+      saveSettingPatch({ show_german: Boolean(e.target.checked) });
+    });
+    $("setting-shuffle-options").addEventListener("change", (e) => {
+      saveSettingPatch({ shuffle_options: Boolean(e.target.checked) });
+    });
+    $("setting-dark-theme").addEventListener("change", (e) => {
+      applyTheme(e.target.checked ? "dark" : "light");
+    });
+    $("setting-exam-count").addEventListener("change", (e) => {
+      saveSettingPatch({ exam_question_count: Number(e.target.value) });
+    });
+    $("setting-exam-duration").addEventListener("change", (e) => {
+      saveSettingPatch({ exam_duration_minutes: Number(e.target.value) });
+    });
+    $("btn-settings-backup").addEventListener("click", openBackupModal);
+    $("btn-settings-reset").addEventListener("click", handleSettingsReset);
+
     $("btn-start-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
     $("btn-start-exam-hero").addEventListener("click", () => switchView("exam"));
     $("btn-start-failed-hero").addEventListener("click", () => switchView("study", { mode: "failed" }));
@@ -1159,6 +1361,17 @@
     $("btn-restore-backup").addEventListener("click", restoreBackupJson);
     $("btn-open-reset").addEventListener("click", () => openModal("modal-reset"));
     $("btn-confirm-reset").addEventListener("click", handleResetProgress);
+
+    $("dashboard-search-input").addEventListener("input", (e) => {
+      clearTimeout(searchDebounceId);
+      const val = e.target.value;
+      searchDebounceId = setTimeout(() => runDashboardSearch(val), 180);
+    });
+    $("btn-search-clear").addEventListener("click", () => {
+      $("dashboard-search-input").value = "";
+      runDashboardSearch("");
+      $("dashboard-search-input").focus();
+    });
 
     $("btn-bookmark-question").addEventListener("click", toggleCurrentBookmark);
     $("btn-check-answer").addEventListener("click", submitCurrentAnswer);
@@ -1232,9 +1445,107 @@
     });
   }
 
+  // ==================== SETTINGS & RESET ====================
+  function formatMasteryPhrase(target) {
+    if (target === 1) return "once";
+    if (target === 2) return "twice in a row";
+    return `${target} times in a row`;
+  }
+
+  function applySettingsToUI(settings) {
+    state.settings = { ...state.settings, ...settings };
+    const s = state.settings;
+
+    document.documentElement.dataset.hideGerman = String(!s.show_german);
+
+    if ($("setting-mastery-target")) $("setting-mastery-target").value = String(s.mastery_target);
+    if ($("setting-show-german")) $("setting-show-german").checked = Boolean(s.show_german);
+    if ($("setting-shuffle-options")) $("setting-shuffle-options").checked = Boolean(s.shuffle_options);
+    if ($("setting-dark-theme")) {
+      $("setting-dark-theme").checked = document.documentElement.dataset.theme === "dark";
+    }
+    if ($("setting-exam-count")) $("setting-exam-count").value = String(s.exam_question_count);
+    if ($("setting-exam-duration")) $("setting-exam-duration").value = String(s.exam_duration_minutes);
+
+    const heroExamBtn = $("btn-start-exam-hero");
+    if (heroExamBtn) {
+      heroExamBtn.textContent = `Mock Exam (${s.exam_question_count} Q · ${s.exam_duration_minutes}m)`;
+    }
+    if ($("exam-rule-count")) $("exam-rule-count").textContent = String(s.exam_question_count);
+    if ($("exam-rule-time")) $("exam-rule-time").textContent = `${s.exam_duration_minutes}:00`;
+    if ($("exam-rule-pass")) {
+      const passMark = Math.max(1, Math.round(s.exam_question_count * 0.8));
+      $("exam-rule-pass").textContent = `${passMark} / ${s.exam_question_count}`;
+    }
+  }
+
+  async function loadSettings() {
+    try {
+      const data = await apiFetch("/api/settings");
+      applySettingsToUI(data);
+    } catch (err) {
+      console.error("Failed to load settings:", err);
+    }
+  }
+
+  async function saveSettingPatch(patch) {
+    const statusEl = $("settings-save-status");
+    if (statusEl) statusEl.textContent = "Saving…";
+    try {
+      const updated = await apiFetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      applySettingsToUI(updated);
+      if (statusEl) statusEl.textContent = "Saved";
+    } catch (err) {
+      if (statusEl) statusEl.textContent = "Save failed";
+      alert(err.message);
+    }
+  }
+
+  async function handleSettingsReset() {
+    const clearBookmarks = Boolean($("setting-reset-bookmarks")?.checked);
+    const clearExamHistory = Boolean($("setting-reset-exam-history")?.checked);
+    const confirmed = window.confirm(
+      "Reset all study streaks, wrong counts, and attempt history so you can practice all 197 questions again?"
+    );
+    if (!confirmed) return;
+
+    const btn = $("btn-settings-reset");
+    const fb = $("settings-reset-feedback");
+    btn.disabled = true;
+    try {
+      const res = await apiFetch("/api/progress/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clear_bookmarks: clearBookmarks,
+          clear_exam_history: clearExamHistory,
+        }),
+      });
+      state.recentIds = [];
+      state.currentQuestion = null;
+      if (res.dashboard) renderDashboard(res.dashboard);
+      if (fb) {
+        fb.textContent = "Progress reset! All 197 questions are back in your active study pool.";
+        fb.className = "settings-feedback is-ok";
+      }
+    } catch (err) {
+      if (fb) {
+        fb.textContent = err.message;
+        fb.className = "settings-feedback is-err";
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getPreferredTheme());
     bindEvents();
+    loadSettings();
     loadDashboard();
   });
 })();

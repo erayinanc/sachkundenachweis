@@ -46,6 +46,24 @@ CREATE TABLE IF NOT EXISTS attempt_history (
     answered_at           TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS mock_exam_history (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    total_questions  INTEGER NOT NULL,
+    correct_count    INTEGER NOT NULL,
+    unanswered_count INTEGER NOT NULL,
+    pass_threshold   INTEGER NOT NULL,
+    score_pct        REAL NOT NULL,
+    passed           INTEGER NOT NULL,
+    elapsed_seconds  INTEGER NOT NULL DEFAULT 0,
+    timed_out        INTEGER NOT NULL DEFAULT 0,
+    completed_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_progress_remediation
     ON question_progress(needs_remediation, consecutive_correct);
 
@@ -164,11 +182,93 @@ def init_db(
         conn.close()
 
 
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "mastery_target": 2,
+    "show_german": True,
+    "shuffle_options": True,
+    "exam_question_count": 30,
+    "exam_duration_minutes": 20,
+}
+
+
+def get_settings(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Return user settings merged with defaults."""
+    settings = dict(DEFAULT_SETTINGS)
+    rows = conn.execute("SELECT key, value FROM app_settings").fetchall()
+    for row in rows:
+        k = row["key"]
+        if k not in DEFAULT_SETTINGS:
+            continue
+        try:
+            parsed = json.loads(row["value"])
+        except ValueError:
+            continue
+        settings[k] = parsed
+    # Clamp numeric values safely
+    settings["mastery_target"] = max(1, min(5, int(settings["mastery_target"])))
+    settings["show_german"] = bool(settings["show_german"])
+    settings["shuffle_options"] = bool(settings["shuffle_options"])
+    settings["exam_question_count"] = max(5, min(197, int(settings["exam_question_count"])))
+    settings["exam_duration_minutes"] = max(5, min(120, int(settings["exam_duration_minutes"])))
+    return settings
+
+
+def update_settings(conn: sqlite3.Connection, updates: dict[str, Any]) -> dict[str, Any]:
+    """Validate and persist partial settings updates."""
+    current = get_settings(conn)
+    to_save: dict[str, Any] = {}
+
+    if "mastery_target" in updates:
+        val = updates["mastery_target"]
+        if isinstance(val, bool) or not isinstance(val, int) or not (1 <= val <= 5):
+            raise ValueError("mastery_target must be an integer between 1 and 5.")
+        to_save["mastery_target"] = val
+
+    if "show_german" in updates:
+        val = updates["show_german"]
+        if not isinstance(val, bool):
+            raise ValueError("show_german must be a boolean.")
+        to_save["show_german"] = val
+
+    if "shuffle_options" in updates:
+        val = updates["shuffle_options"]
+        if not isinstance(val, bool):
+            raise ValueError("shuffle_options must be a boolean.")
+        to_save["shuffle_options"] = val
+
+    if "exam_question_count" in updates:
+        val = updates["exam_question_count"]
+        if isinstance(val, bool) or not isinstance(val, int) or not (5 <= val <= 197):
+            raise ValueError("exam_question_count must be an integer between 5 and 197.")
+        to_save["exam_question_count"] = val
+
+    if "exam_duration_minutes" in updates:
+        val = updates["exam_duration_minutes"]
+        if isinstance(val, bool) or not isinstance(val, int) or not (5 <= val <= 120):
+            raise ValueError("exam_duration_minutes must be an integer between 5 and 120.")
+        to_save["exam_duration_minutes"] = val
+
+    if to_save:
+        with conn:
+            for k, v in to_save.items():
+                conn.execute(
+                    """
+                    INSERT INTO app_settings (key, value) VALUES (?, ?)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                    """,
+                    (k, json.dumps(v)),
+                )
+        current.update(to_save)
+
+    return current
+
+
 def reset_progress(
     conn: sqlite3.Connection,
     clear_bookmarks: bool = False,
+    clear_exam_history: bool = True,
 ) -> None:
-    """Clear study progress and attempt logs while preserving questions (and optionally bookmarks)."""
+    """Clear study progress and attempt logs while preserving questions (and optionally bookmarks/exam history)."""
     with conn:
         if clear_bookmarks:
             conn.execute(
@@ -201,3 +301,5 @@ def reset_progress(
                 """
             )
         conn.execute("DELETE FROM attempt_history")
+        if clear_exam_history:
+            conn.execute("DELETE FROM mock_exam_history")

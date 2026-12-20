@@ -185,3 +185,114 @@ def test_mock_exam_start_and_grade_api(client):
     # Smart Study progress remains untouched (0 attempts)
     dash = client.get("/api/dashboard").get_json()["overall"]
     assert dash["total_attempts"] == 0
+
+
+def test_category_drill_exam_history_and_bilingual_search(client):
+    # Category drill returns only questions from the requested category
+    cat_res = client.get("/api/study/next?mode=category&category=15").get_json()
+    assert cat_res["mode"] == "category"
+    assert cat_res["category_num"] == 15
+    assert cat_res["question"]["category_num"] == 15
+    assert client.get("/api/study/next?mode=category&category=99").status_code == 400
+
+    # Exam history records graded exams
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 0
+    start = client.get("/api/exam/start?count=5").get_json()
+    qids = [q["id"] for q in start["questions"]]
+    client.post(
+        "/api/exam/grade",
+        json={"question_ids": qids, "answers": {}, "elapsed_seconds": 125, "timed_out": False},
+    )
+    hist = client.get("/api/exam/history").get_json()
+    assert hist["total_exams"] == 1
+    assert hist["items"][0]["elapsed_seconds"] == 125
+    assert hist["items"][0]["passed"] is False
+
+    # Bilingual search by #ID, English keyword, and German keyword
+    by_id = client.get("/api/questions/search?q=%23118").get_json()
+    assert by_id["count"] == 1
+    assert by_id["items"][0]["question"]["id"] == 118
+
+    by_en = client.get("/api/questions/search?q=microchip").get_json()
+    assert by_en["count"] >= 1
+    assert any(it["question"]["id"] == 35 for it in by_en["items"])
+
+    by_de = client.get("/api/questions/search?q=Maulkorb").get_json()
+    assert by_de["count"] >= 1
+    assert any(it["question"]["id"] == 7 for it in by_de["items"])
+
+    # Progress reset clears exam history too
+    client.post("/api/progress/reset", json={})
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 0
+
+
+def test_settings_dynamic_mastery_and_reset_options(client):
+    # Default settings
+    defaults = client.get("/api/settings").get_json()
+    assert defaults == {
+        "mastery_target": 2,
+        "show_german": True,
+        "shuffle_options": True,
+        "exam_question_count": 30,
+        "exam_duration_minutes": 20,
+    }
+
+    # Invalid settings are rejected with 400
+    assert client.post("/api/settings", json={"mastery_target": 0}).status_code == 400
+    assert client.post("/api/settings", json={"mastery_target": 6}).status_code == 400
+    assert client.post("/api/settings", json={"show_german": "yes"}).status_code == 400
+    assert client.post("/api/settings", json={"shuffle_options": "yes"}).status_code == 400
+
+    # Answer Q6 correctly twice -> mastered at default target=2
+    for _ in range(2):
+        r = client.post("/api/study/answer", json={"question_id": 6, "selected": ["C"]}).get_json()
+    assert r["progress"]["is_mastered"] is True
+    assert client.get("/api/dashboard").get_json()["overall"]["mastered_count"] == 1
+
+    # Raise mastery_target to 3 -> Q6 (streak 2) dynamically drops to in_progress
+    updated = client.post(
+        "/api/settings",
+        json={
+            "mastery_target": 3,
+            "show_german": False,
+            "shuffle_options": False,
+            "exam_question_count": 10,
+            "exam_duration_minutes": 15,
+        },
+    ).get_json()
+    assert updated["mastery_target"] == 3
+    assert updated["show_german"] is False
+    assert updated["shuffle_options"] is False
+
+    dash = client.get("/api/dashboard").get_json()["overall"]
+    assert dash["mastery_target"] == 3
+    assert dash["mastered_count"] == 0
+    assert dash["in_progress_count"] == 1
+
+    # 3rd consecutive correct answer masters Q6 at target=3
+    r3 = client.post("/api/study/answer", json={"question_id": 6, "selected": ["C"]}).get_json()
+    assert r3["newly_mastered"] is True
+    assert r3["progress"]["is_mastered"] is True
+    assert r3["progress"]["mastery_target"] == 3
+
+    # Mock exam defaults reflect settings (10 questions, 15 minutes = 900s)
+    exam = client.get("/api/exam/start").get_json()
+    assert exam["total_questions"] == 10
+    assert exam["duration_seconds"] == 900
+    assert exam["pass_threshold"] == 8
+
+    # Record an exam and test reset with clear_exam_history=False
+    client.post(
+        "/api/exam/grade",
+        json={"question_ids": [q["id"] for q in exam["questions"]], "answers": {}},
+    )
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 1
+
+    client.post(
+        "/api/progress/reset",
+        json={"clear_bookmarks": False, "clear_exam_history": False},
+    )
+    assert client.get("/api/dashboard").get_json()["overall"]["mastered_count"] == 0
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 1
+    # Settings persist across progress reset
+    assert client.get("/api/settings").get_json()["mastery_target"] == 3

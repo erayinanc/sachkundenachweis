@@ -3,14 +3,20 @@
   "use strict";
 
   const STORAGE_KEY = "sachkunde_nrw_progress_v1";
-  const MASTERY_STREAK_TARGET = 2;
+  const EXAM_HISTORY_KEY = "sachkunde_nrw_exam_history_v1";
+  const SETTINGS_KEY = "sachkunde_nrw_settings_v1";
+  const DEFAULT_SETTINGS = {
+    mastery_target: 2,
+    show_german: true,
+    shuffle_options: true,
+    exam_question_count: 30,
+    exam_duration_minutes: 20,
+  };
   const WEIGHT_FAILED = 4;
   const WEIGHT_IN_PROGRESS = 2;
   const WEIGHT_UNSEEN = 2;
   const DEFAULT_COOLDOWN = 3;
   const PICTURE_IDS = [6, 16, 26, 46, 56, 65, 75];
-  const MOCK_EXAM_QUESTION_COUNT = 30;
-  const MOCK_EXAM_DURATION_SECONDS = 20 * 60;
   const MOCK_EXAM_PASS_RATIO = 0.8;
 
   let questionsCache = null;
@@ -50,7 +56,83 @@
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   }
 
-  function getProgressFor(map, qid) {
+  function loadSettings() {
+    const out = { ...DEFAULT_SETTINGS };
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          if (Number.isInteger(parsed.mastery_target)) {
+            out.mastery_target = Math.max(1, Math.min(5, parsed.mastery_target));
+          }
+          if (typeof parsed.show_german === "boolean") {
+            out.show_german = parsed.show_german;
+          }
+          if (typeof parsed.shuffle_options === "boolean") {
+            out.shuffle_options = parsed.shuffle_options;
+          }
+          if (Number.isInteger(parsed.exam_question_count)) {
+            out.exam_question_count = Math.max(5, Math.min(197, parsed.exam_question_count));
+          }
+          if (Number.isInteger(parsed.exam_duration_minutes)) {
+            out.exam_duration_minutes = Math.max(5, Math.min(120, parsed.exam_duration_minutes));
+          }
+        }
+      }
+    } catch (_err) {
+      // ignore invalid stored settings
+    }
+    return out;
+  }
+
+  function saveSettings(settings) {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+
+  function updateSettings(updates) {
+    const current = loadSettings();
+    if (!updates || typeof updates !== "object") {
+      return current;
+    }
+    if ("mastery_target" in updates) {
+      const val = updates.mastery_target;
+      if (typeof val !== "number" || !Number.isInteger(val) || val < 1 || val > 5) {
+        throw new Error("mastery_target must be an integer between 1 and 5.");
+      }
+      current.mastery_target = val;
+    }
+    if ("show_german" in updates) {
+      if (typeof updates.show_german !== "boolean") {
+        throw new Error("show_german must be a boolean.");
+      }
+      current.show_german = updates.show_german;
+    }
+    if ("shuffle_options" in updates) {
+      if (typeof updates.shuffle_options !== "boolean") {
+        throw new Error("shuffle_options must be a boolean.");
+      }
+      current.shuffle_options = updates.shuffle_options;
+    }
+    if ("exam_question_count" in updates) {
+      const val = updates.exam_question_count;
+      if (typeof val !== "number" || !Number.isInteger(val) || val < 5 || val > 197) {
+        throw new Error("exam_question_count must be an integer between 5 and 197.");
+      }
+      current.exam_question_count = val;
+    }
+    if ("exam_duration_minutes" in updates) {
+      const val = updates.exam_duration_minutes;
+      if (typeof val !== "number" || !Number.isInteger(val) || val < 5 || val > 120) {
+        throw new Error("exam_duration_minutes must be an integer between 5 and 120.");
+      }
+      current.exam_duration_minutes = val;
+    }
+    saveSettings(current);
+    return current;
+  }
+
+  function getProgressFor(map, qid, masteryTarget = loadSettings().mastery_target) {
     const base = defaultProgress();
     const stored = map[String(qid)];
     if (!stored || typeof stored !== "object") return base;
@@ -60,7 +142,7 @@
       total_attempts: Math.max(0, Number(stored.total_attempts) || 0),
       total_correct: Math.max(0, Number(stored.total_correct) || 0),
       total_wrong: Math.max(0, Number(stored.total_wrong) || 0),
-      needs_remediation: streak >= MASTERY_STREAK_TARGET ? false : Boolean(stored.needs_remediation),
+      needs_remediation: streak >= masteryTarget ? false : Boolean(stored.needs_remediation),
       last_result: stored.last_result || null,
       last_answered_at: stored.last_answered_at || null,
       mastered_at: stored.mastered_at || null,
@@ -69,11 +151,11 @@
     };
   }
 
-  function formatProgress(p) {
+  function formatProgress(p, masteryTarget = loadSettings().mastery_target) {
     return {
       consecutive_correct: p.consecutive_correct,
-      mastery_target: MASTERY_STREAK_TARGET,
-      is_mastered: p.consecutive_correct >= MASTERY_STREAK_TARGET,
+      mastery_target: masteryTarget,
+      is_mastered: p.consecutive_correct >= masteryTarget,
       total_attempts: p.total_attempts,
       total_correct: p.total_correct,
       total_wrong: p.total_wrong,
@@ -142,6 +224,8 @@
   }
 
   function getDashboard() {
+    const settings = loadSettings();
+    const masteryTarget = settings.mastery_target;
     const map = loadProgressMap();
     const totalQuestions = questionsCache.length;
     let masteredCount = 0;
@@ -157,7 +241,7 @@
     const catMap = new Map();
 
     for (const q of questionsCache) {
-      const p = getProgressFor(map, q.id);
+      const p = getProgressFor(map, q.id, masteryTarget);
       if (!catMap.has(q.category_num)) {
         catMap.set(q.category_num, {
           category_num: q.category_num,
@@ -178,7 +262,7 @@
       if (p.total_wrong > 0) previouslyMissedCount += 1;
       if (p.is_bookmarked) bookmarkedCount += 1;
 
-      if (p.consecutive_correct >= MASTERY_STREAK_TARGET) {
+      if (p.consecutive_correct >= masteryTarget) {
         masteredCount += 1;
         cat.mastered += 1;
       } else if (p.needs_remediation) {
@@ -203,7 +287,7 @@
     return {
       overall: {
         total_questions: totalQuestions,
-        mastery_target: MASTERY_STREAK_TARGET,
+        mastery_target: masteryTarget,
         mastered_count: masteredCount,
         in_progress_count: inProgressCount,
         failed_active_count: failedActiveCount,
@@ -227,15 +311,66 @@
     };
   }
 
-  function selectNext(mode, excludeIds) {
-    if (!["smart", "failed", "bookmarked"].includes(mode)) {
+  function loadExamHistory() {
+    try {
+      const raw = window.localStorage.getItem(EXAM_HISTORY_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function saveExamHistory(items) {
+    window.localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(items.slice(0, 50)));
+  }
+
+  function selectNext(mode, excludeIds, categoryNum) {
+    if (!["smart", "failed", "bookmarked", "category"].includes(mode)) {
       throw new Error(`Unsupported study mode: ${mode}`);
     }
+    const masteryTarget = loadSettings().mastery_target;
     const map = loadProgressMap();
-    const allItems = questionsCache.map((q) => ({ q, p: getProgressFor(map, q.id) }));
-    const unmastered = allItems.filter((it) => it.p.consecutive_correct < MASTERY_STREAK_TARGET);
+    const allItems = questionsCache.map((q) => ({ q, p: getProgressFor(map, q.id, masteryTarget) }));
+    const unmastered = allItems.filter((it) => it.p.consecutive_correct < masteryTarget);
     const activeFailed = unmastered.filter((it) => it.p.needs_remediation);
     const bookmarked = allItems.filter((it) => it.p.is_bookmarked);
+
+    if (mode === "category") {
+      const cnum = Number(categoryNum);
+      const catItems = allItems.filter((it) => it.q.category_num === cnum);
+      if (catItems.length === 0) {
+        throw new Error(`Unknown category: ${categoryNum}`);
+      }
+      const catName = catItems[0].q.category_name;
+      const catUnmastered = catItems.filter(
+        (it) => it.p.consecutive_correct < masteryTarget
+      );
+      const pool = catUnmastered.length > 0 ? catUnmastered : catItems;
+      const candidates = applyCooldown(pool, excludeIds);
+      const weights =
+        catUnmastered.length > 0
+          ? candidates.map((it) => {
+              if (it.p.needs_remediation) return WEIGHT_FAILED;
+              if (it.p.consecutive_correct > 0) return WEIGHT_IN_PROGRESS;
+              return WEIGHT_UNSEEN;
+            })
+          : candidates.map((it) => (it.p.total_wrong > 0 ? 3 : 1));
+      const chosen = weightedChoice(candidates, weights);
+      return {
+        mode: "category",
+        category_num: cnum,
+        category_name: catName,
+        question: formatQuestion(chosen.q, false),
+        progress: formatProgress(chosen.p, masteryTarget),
+        pool_remaining: catUnmastered.length,
+        failed_remaining: activeFailed.length,
+        bookmarked_remaining: bookmarked.length,
+        all_mastered: catUnmastered.length === 0,
+        all_cleared: activeFailed.length === 0,
+      };
+    }
 
     if (mode === "bookmarked") {
       if (bookmarked.length === 0) {
@@ -252,13 +387,13 @@
       }
       const candidates = applyCooldown(bookmarked, excludeIds);
       const weights = candidates.map((it) =>
-        it.p.consecutive_correct < MASTERY_STREAK_TARGET ? 2 : 1
+        it.p.consecutive_correct < masteryTarget ? 2 : 1
       );
       const chosen = weightedChoice(candidates, weights);
       return {
         mode: "bookmarked",
         question: formatQuestion(chosen.q, false),
-        progress: formatProgress(chosen.p),
+        progress: formatProgress(chosen.p, masteryTarget),
         pool_remaining: bookmarked.length,
         failed_remaining: activeFailed.length,
         bookmarked_remaining: bookmarked.length,
@@ -286,7 +421,7 @@
       return {
         mode: "failed",
         question: formatQuestion(chosen.q, false),
-        progress: formatProgress(chosen.p),
+        progress: formatProgress(chosen.p, masteryTarget),
         pool_remaining: activeFailed.length,
         failed_remaining: activeFailed.length,
         bookmarked_remaining: bookmarked.length,
@@ -303,7 +438,7 @@
       return {
         mode: "smart",
         question: formatQuestion(chosen.q, false),
-        progress: formatProgress(chosen.p),
+        progress: formatProgress(chosen.p, masteryTarget),
         pool_remaining: 0,
         failed_remaining: 0,
         bookmarked_remaining: bookmarked.length,
@@ -322,7 +457,7 @@
     return {
       mode: "smart",
       question: formatQuestion(chosen.q, false),
-      progress: formatProgress(chosen.p),
+      progress: formatProgress(chosen.p, masteryTarget),
       pool_remaining: unmastered.length,
       failed_remaining: activeFailed.length,
       bookmarked_remaining: bookmarked.length,
@@ -352,10 +487,11 @@
       normalized.length === correct.length &&
       normalized.every((val, idx) => val === correct[idx]);
 
+    const masteryTarget = loadSettings().mastery_target;
     const map = loadProgressMap();
-    const prev = getProgressFor(map, q.id);
+    const prev = getProgressFor(map, q.id, masteryTarget);
     const now = utcNowIso();
-    const wasMastered = prev.consecutive_correct >= MASTERY_STREAK_TARGET;
+    const wasMastered = prev.consecutive_correct >= masteryTarget;
     const wasFailed = prev.needs_remediation;
 
     let next;
@@ -364,8 +500,8 @@
 
     if (isCorrect) {
       const newStreak = prev.consecutive_correct + 1;
-      newlyMastered = !wasMastered && newStreak >= MASTERY_STREAK_TARGET;
-      const newNeedsRem = newStreak >= MASTERY_STREAK_TARGET ? false : wasFailed;
+      newlyMastered = !wasMastered && newStreak >= masteryTarget;
+      const newNeedsRem = newStreak >= masteryTarget ? false : wasFailed;
       clearedFromFailed = wasFailed && !newNeedsRem;
       next = {
         ...prev,
@@ -400,7 +536,7 @@
       correct_answers: correct,
       newly_mastered: newlyMastered,
       cleared_from_failed: clearedFromFailed,
-      progress: formatProgress(next),
+      progress: formatProgress(next, masteryTarget),
     };
   }
 
@@ -488,7 +624,7 @@
     };
   }
 
-  function resetAllProgress(clearBookmarks) {
+  function resetAllProgress(clearBookmarks, clearExamHistory = true) {
     const map = loadProgressMap();
     if (clearBookmarks) {
       saveProgressMap({});
@@ -506,6 +642,9 @@
       }
       saveProgressMap(kept);
     }
+    if (clearExamHistory) {
+      saveExamHistory([]);
+    }
     return { ok: true, dashboard: getDashboard() };
   }
 
@@ -513,9 +652,11 @@
     return JSON.stringify(
       {
         app: "sachkunde-nrw",
-        version: 1,
+        version: 3,
         exported_at: utcNowIso(),
+        settings: loadSettings(),
         progress: loadProgressMap(),
+        exam_history: loadExamHistory(),
       },
       null,
       2
@@ -531,6 +672,13 @@
     if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
       throw new Error("Invalid backup JSON format.");
     }
+    if (parsed && parsed.settings && typeof parsed.settings === "object") {
+      try {
+        updateSettings(parsed.settings);
+      } catch (_err) {
+        // ignore invalid imported settings
+      }
+    }
     const clean = {};
     for (const [key, val] of Object.entries(incoming)) {
       const qid = Number(key);
@@ -539,11 +687,16 @@
       }
     }
     saveProgressMap(clean);
+    if (parsed && Array.isArray(parsed.exam_history)) {
+      saveExamHistory(parsed.exam_history);
+    }
     return getDashboard();
   }
 
-  function startMockExam(count = MOCK_EXAM_QUESTION_COUNT) {
-    const sampleSize = Math.min(Math.max(1, Number(count) || MOCK_EXAM_QUESTION_COUNT), questionsCache.length);
+  function startMockExam(count = null) {
+    const settings = loadSettings();
+    const targetCount = count != null ? Number(count) : settings.exam_question_count;
+    const sampleSize = Math.min(Math.max(1, targetCount || settings.exam_question_count), questionsCache.length);
     const pool = [...questionsCache];
     // Fisher-Yates shuffle
     for (let i = pool.length - 1; i > 0; i--) {
@@ -554,13 +707,13 @@
     const passThreshold = Math.max(1, Math.round(sampleSize * MOCK_EXAM_PASS_RATIO));
     return {
       total_questions: sampleSize,
-      duration_seconds: MOCK_EXAM_DURATION_SECONDS,
+      duration_seconds: settings.exam_duration_minutes * 60,
       pass_threshold: passThreshold,
       questions: chosen.map((q) => formatQuestion(q, false)),
     };
   }
 
-  function gradeMockExam(questionIds, answersMap) {
+  function gradeMockExam(questionIds, answersMap, elapsedSeconds = 0, timedOut = false) {
     if (!Array.isArray(questionIds) || questionIds.length === 0) {
       throw new Error("question_ids must not be empty.");
     }
@@ -607,16 +760,87 @@
 
     const total = items.length;
     const passThreshold = Math.max(1, Math.round(total * MOCK_EXAM_PASS_RATIO));
+    const scorePct = total ? Math.round((correctCount / total) * 1000) / 10 : 0;
+    const passed = correctCount >= passThreshold;
+    const safeElapsed = Math.max(0, Number(elapsedSeconds) || 0);
+    const now = utcNowIso();
+
+    const history = loadExamHistory();
+    history.unshift({
+      id: Date.now(),
+      total_questions: total,
+      correct_count: correctCount,
+      unanswered_count: unansweredCount,
+      pass_threshold: passThreshold,
+      score_pct: scorePct,
+      passed,
+      elapsed_seconds: safeElapsed,
+      timed_out: Boolean(timedOut),
+      completed_at: now,
+    });
+    saveExamHistory(history);
+
     return {
       total_questions: total,
       correct_count: correctCount,
       wrong_count: total - correctCount,
       unanswered_count: unansweredCount,
       pass_threshold: passThreshold,
-      score_pct: total ? Math.round((correctCount / total) * 1000) / 10 : 0,
-      passed: correctCount >= passThreshold,
+      score_pct: scorePct,
+      passed,
+      elapsed_seconds: safeElapsed,
+      timed_out: Boolean(timedOut),
+      completed_at: now,
       items,
     };
+  }
+
+  function getExamHistory() {
+    const history = loadExamHistory();
+    let passedCount = 0;
+    let bestPct = 0;
+    for (const h of history) {
+      if (h.passed) passedCount += 1;
+      if (Number(h.score_pct) > bestPct) bestPct = Number(h.score_pct);
+    }
+    return {
+      total_exams: history.length,
+      passed_count: passedCount,
+      best_score_pct: bestPct,
+      items: history.slice(0, 20),
+    };
+  }
+
+  function searchQuestions(rawQuery) {
+    const cleaned = String(rawQuery || "").trim();
+    if (!cleaned) return { query: "", count: 0, items: [] };
+
+    const idStr = cleaned.replace(/^[#qQ]+/, "").trim();
+    const idQuery = /^\d+$/.test(idStr) ? Number(idStr) : null;
+    const needle = cleaned.toLowerCase();
+    const map = loadProgressMap();
+
+    const items = [];
+    for (const q of questionsCache) {
+      let hit = idQuery !== null && q.id === idQuery;
+      if (!hit) {
+        const parts = [
+          q.category_name,
+          q.question_text,
+          q.question_text_de || "",
+          ...Object.values(q.options || {}),
+          ...Object.values(q.options_de || {}),
+        ];
+        hit = parts.some((part) => String(part).toLowerCase().includes(needle));
+      }
+      if (hit) {
+        items.push({
+          question: formatQuestion(q, true),
+          progress: formatProgress(getProgressFor(map, q.id)),
+        });
+      }
+    }
+    return { query: cleaned, count: items.length, items };
   }
 
   async function handle(url, options = {}) {
@@ -632,11 +856,12 @@
     if (method === "GET" && path === "/api/study/next") {
       const mode = (parsedUrl.searchParams.get("mode") || "smart").toLowerCase();
       const rawEx = parsedUrl.searchParams.get("exclude") || "";
+      const rawCat = parsedUrl.searchParams.get("category");
       const excludeIds = rawEx
         .split(",")
         .map((s) => Number(s.trim()))
         .filter((n) => Number.isInteger(n) && n > 0);
-      return selectNext(mode, excludeIds);
+      return selectNext(mode, excludeIds, rawCat ? Number(rawCat) : undefined);
     }
 
     if (method === "POST" && path === "/api/study/answer") {
@@ -662,18 +887,38 @@
     }
 
     if (method === "GET" && path === "/api/exam/start") {
-      const count = Number(parsedUrl.searchParams.get("count")) || MOCK_EXAM_QUESTION_COUNT;
-      return startMockExam(count);
+      const rawCount = parsedUrl.searchParams.get("count");
+      return startMockExam(rawCount !== null ? Number(rawCount) : null);
     }
 
     if (method === "POST" && path === "/api/exam/grade") {
       const body = JSON.parse(options.body || "{}");
-      return gradeMockExam(body.question_ids, body.answers);
+      return gradeMockExam(body.question_ids, body.answers, body.elapsed_seconds, body.timed_out);
+    }
+
+    if (method === "GET" && path === "/api/exam/history") {
+      return getExamHistory();
+    }
+
+    if (method === "GET" && path === "/api/questions/search") {
+      const q = parsedUrl.searchParams.get("q") || "";
+      return searchQuestions(q);
+    }
+
+    if (method === "GET" && path === "/api/settings") {
+      return loadSettings();
+    }
+
+    if (method === "POST" && path === "/api/settings") {
+      const body = JSON.parse(options.body || "{}");
+      return updateSettings(body);
     }
 
     if (method === "POST" && path === "/api/progress/reset") {
       const body = JSON.parse(options.body || "{}");
-      return resetAllProgress(Boolean(body.clear_bookmarks));
+      const clearExamHistory =
+        typeof body.clear_exam_history === "boolean" ? body.clear_exam_history : true;
+      return resetAllProgress(Boolean(body.clear_bookmarks), clearExamHistory);
     }
 
     throw new Error(`Unsupported offline endpoint: ${method} ${path}`);
