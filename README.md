@@ -23,12 +23,9 @@ What it does automatically:
 An offline standalone Android app lives in `android/` (Kotlin WebView shell bundling all 197 bilingual EN/DE questions, all 7 dog illustrations, `localStorage` persistence, bookmarks, failed-question remediation, and JSON backup/restore — requires **zero** permissions, not even Internet!).
 
 ### Downloading the Pre-Built `.apk`
-Every push to `main` automatically builds `sachkunde-nrw.apk` via GitHub Actions (`.github/workflows/build-apk.yml`):
-1. Open the repository's **Actions** tab on GitHub → click the latest **Build Android APK** run.
-2. Download the **`sachkunde-nrw-apk`** artifact and unzip `sachkunde-nrw.apk`.
-3. Transfer or download `sachkunde-nrw.apk` on your Android phone and tap it to install (enable *Install unknown apps* if prompted).
+Download **`sachkunde-nrw.apk`** directly from the **[GitHub Releases](https://github.com/erayinanc/sachkundenachweis/releases)** page on your Android phone and tap it to install (enable *Install unknown apps* if prompted).
 
-> **Tip — GitHub Releases:** Whenever you publish a GitHub Release (e.g., `v1.0.0`), the workflow automatically attaches `sachkunde-nrw.apk` directly to the Release page for direct 1-tap phone downloads (no zip needed).
+Every push to `main` also builds a fresh `sachkunde-nrw-apk` artifact under the **Actions** tab, and pushing any `v*` tag (e.g., `git tag v0.1 && git push origin v0.1`) automatically creates a GitHub Release with `sachkunde-nrw.apk` attached.
 
 ### Syncing Changes into the Android Bundle
 If you ever update `data/questions.json`, `static/css/styles.css`, or the 7 illustrations, sync them into `android/app/src/main/assets/www/` before pushing:
