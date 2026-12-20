@@ -6,6 +6,7 @@
   const state = {
     view: "dashboard",
     studyMode: "smart",
+    studyCategory: null,
     failedScope: "active",
     currentQuestion: null,
     currentProgress: null,
@@ -120,6 +121,7 @@
       loadDashboard();
     } else if (viewName === "study") {
       if (opts.mode) state.studyMode = opts.mode;
+      if ("category" in opts) state.studyCategory = opts.category;
       if (opts.reload !== false) loadNextQuestion();
     } else if (viewName === "failed") {
       if (opts.scope) state.failedScope = opts.scope;
@@ -211,7 +213,8 @@
     $("leg-failed").textContent = String(o.failed_active_count);
     $("leg-unseen").textContent = String(o.unseen_count);
 
-    $("category-grid").innerHTML = data.categories
+    const grid = $("category-grid");
+    grid.innerHTML = data.categories
       .map((c) => {
         const mPct = (c.mastered / c.total) * 100;
         const pPct = (c.in_progress / c.total) * 100;
@@ -221,12 +224,12 @@
             ? `<span class="cat-failed-tag">${c.failed_active} failed</span>`
             : "";
         return `
-          <div class="cat-item">
+          <button class="cat-item cat-item-clickable" type="button" data-cat-num="${c.category_num}">
             <div class="cat-top">
               <span class="cat-name">${c.category_num}. ${escapeHtml(c.category_name)}</span>
               <span class="cat-counts">
                 ${failedPill}
-                <span>${c.mastered}/${c.total}</span>
+                <span>${c.mastered}/${c.total} →</span>
               </span>
             </div>
             <div class="cat-bar">
@@ -234,10 +237,54 @@
               <div class="seg seg-progress" style="width:${pPct}%"></div>
               <div class="seg seg-failed" style="width:${fPct}%"></div>
             </div>
-          </div>
+          </button>
         `;
       })
       .join("");
+
+    grid.querySelectorAll(".cat-item-clickable").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catNum = Number(btn.dataset.catNum);
+        switchView("study", { mode: "category", category: catNum });
+      });
+    });
+  }
+
+  // ==================== QUICK SEARCH (EN / DE / #ID) ====================
+  let searchDebounceId = null;
+
+  async function runDashboardSearch(rawQuery) {
+    const q = rawQuery.trim();
+    const clearBtn = $("btn-search-clear");
+    const metaEl = $("search-results-meta");
+    const listEl = $("search-results-list");
+
+    clearBtn.classList.toggle("is-hidden", q.length === 0);
+    if (!q) {
+      metaEl.classList.add("is-hidden");
+      listEl.innerHTML = "";
+      return;
+    }
+
+    try {
+      const data = await apiFetch(`/api/questions/search?q=${encodeURIComponent(q)}`);
+      metaEl.classList.remove("is-hidden");
+      metaEl.textContent =
+        data.count === 0
+          ? `No questions matching "${data.query}".`
+          : `Found ${pluralize(data.count, "question")} matching "${data.query}"`;
+
+      listEl.innerHTML = data.items
+        .map((item) => buildReviewCardHtml(item, "search"))
+        .join("");
+      wireReviewCardActions(listEl, (btn, res) => {
+        btn.classList.toggle("is-bookmarked", res.is_bookmarked);
+        btn.setAttribute("aria-pressed", String(res.is_bookmarked));
+        btn.querySelector("span").textContent = res.is_bookmarked ? "Saved" : "Save";
+      });
+    } catch (err) {
+      console.error("Search failed:", err);
+    }
   }
 
   // ==================== STUDY QUIZ ====================
@@ -253,7 +300,11 @@
     $("btn-next-question").classList.add("is-hidden");
 
     const excludeParam = state.recentIds.slice(-4).join(",");
-    const url = `/api/study/next?mode=${encodeURIComponent(state.studyMode)}&exclude=${encodeURIComponent(excludeParam)}`;
+    const catParam =
+      state.studyMode === "category" && state.studyCategory
+        ? `&category=${encodeURIComponent(state.studyCategory)}`
+        : "";
+    const url = `/api/study/next?mode=${encodeURIComponent(state.studyMode)}&exclude=${encodeURIComponent(excludeParam)}${catParam}`;
 
     try {
       const data = await apiFetch(url);
@@ -273,9 +324,17 @@
     const qCard = $("question-card");
 
     updateNavBadges(data.failed_remaining, data.bookmarked_remaining);
-    modePill.classList.remove("is-failed-mode", "is-saved-mode");
+    modePill.classList.remove("is-failed-mode", "is-saved-mode", "is-category-mode");
 
-    if (state.studyMode === "failed") {
+    if (state.studyMode === "category") {
+      modePill.textContent = `Topic ${data.category_num} · ${data.category_name}`;
+      modePill.classList.add("is-category-mode");
+      switchBtn.textContent = "Smart Study";
+      switchBtn.classList.remove("is-hidden");
+      $("study-remaining-text").textContent = data.all_mastered
+        ? "Topic mastered! (Bonus review)"
+        : `${pluralize(data.pool_remaining, "unmastered")} left in topic`;
+    } else if (state.studyMode === "failed") {
       modePill.textContent = "Failed Questions Drill";
       modePill.classList.add("is-failed-mode");
       switchBtn.textContent = "Smart Study";
@@ -745,9 +804,49 @@
   }
 
   function renderExamView() {
-    $("exam-intro").classList.toggle("is-hidden", examState.active || Boolean(examState.results));
+    const showIntro = !examState.active && !examState.results;
+    $("exam-intro").classList.toggle("is-hidden", !showIntro);
     $("exam-active").classList.toggle("is-hidden", !examState.active);
     $("exam-results").classList.toggle("is-hidden", examState.active || !examState.results);
+    if (showIntro) {
+      loadExamHistory();
+    } else {
+      $("exam-history-card").classList.add("is-hidden");
+    }
+  }
+
+  async function loadExamHistory() {
+    try {
+      const data = await apiFetch("/api/exam/history");
+      const card = $("exam-history-card");
+      if (!data.items || data.items.length === 0) {
+        card.classList.add("is-hidden");
+        return;
+      }
+      card.classList.remove("is-hidden");
+      $("exam-history-summary").textContent =
+        `${data.passed_count}/${data.total_exams} passed · Best: ${data.best_score_pct}%`;
+      $("exam-history-list").innerHTML = data.items
+        .map((h) => {
+          const badge = h.passed
+            ? `<span class="badge-pass">PASSED</span>`
+            : `<span class="badge-miss">NOT PASSED</span>`;
+          const dt = h.completed_at ? new Date(h.completed_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+          const timeStr = h.timed_out ? "20:00 (timeout)" : formatTimeMMSS(h.elapsed_seconds);
+          return `
+            <div class="exam-history-row">
+              <div class="exam-history-left">
+                ${badge}
+                <span class="exam-history-score">${h.correct_count} / ${h.total_questions} (${h.score_pct}%)</span>
+              </div>
+              <span class="exam-history-meta">${timeStr} · ${escapeHtml(dt)}</span>
+            </div>
+          `;
+        })
+        .join("");
+    } catch (err) {
+      console.error("Failed to load exam history:", err);
+    }
   }
 
   function updateExamTimerUI() {
@@ -933,6 +1032,8 @@
         body: JSON.stringify({
           question_ids: examState.questions.map((q) => q.id),
           answers: answersPayload,
+          elapsed_seconds: elapsed,
+          timed_out: timedOut,
         }),
       });
       results.elapsed_seconds = elapsed;
@@ -1159,6 +1260,17 @@
     $("btn-restore-backup").addEventListener("click", restoreBackupJson);
     $("btn-open-reset").addEventListener("click", () => openModal("modal-reset"));
     $("btn-confirm-reset").addEventListener("click", handleResetProgress);
+
+    $("dashboard-search-input").addEventListener("input", (e) => {
+      clearTimeout(searchDebounceId);
+      const val = e.target.value;
+      searchDebounceId = setTimeout(() => runDashboardSearch(val), 180);
+    });
+    $("btn-search-clear").addEventListener("click", () => {
+      $("dashboard-search-input").value = "";
+      runDashboardSearch("");
+      $("dashboard-search-input").focus();
+    });
 
     $("btn-bookmark-question").addEventListener("click", toggleCurrentBookmark);
     $("btn-check-answer").addEventListener("click", submitCurrentAnswer);

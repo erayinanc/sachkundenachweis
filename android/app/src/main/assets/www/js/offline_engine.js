@@ -3,6 +3,7 @@
   "use strict";
 
   const STORAGE_KEY = "sachkunde_nrw_progress_v1";
+  const EXAM_HISTORY_KEY = "sachkunde_nrw_exam_history_v1";
   const MASTERY_STREAK_TARGET = 2;
   const WEIGHT_FAILED = 4;
   const WEIGHT_IN_PROGRESS = 2;
@@ -227,8 +228,23 @@
     };
   }
 
-  function selectNext(mode, excludeIds) {
-    if (!["smart", "failed", "bookmarked"].includes(mode)) {
+  function loadExamHistory() {
+    try {
+      const raw = window.localStorage.getItem(EXAM_HISTORY_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function saveExamHistory(items) {
+    window.localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(items.slice(0, 50)));
+  }
+
+  function selectNext(mode, excludeIds, categoryNum) {
+    if (!["smart", "failed", "bookmarked", "category"].includes(mode)) {
       throw new Error(`Unsupported study mode: ${mode}`);
     }
     const map = loadProgressMap();
@@ -236,6 +252,41 @@
     const unmastered = allItems.filter((it) => it.p.consecutive_correct < MASTERY_STREAK_TARGET);
     const activeFailed = unmastered.filter((it) => it.p.needs_remediation);
     const bookmarked = allItems.filter((it) => it.p.is_bookmarked);
+
+    if (mode === "category") {
+      const cnum = Number(categoryNum);
+      const catItems = allItems.filter((it) => it.q.category_num === cnum);
+      if (catItems.length === 0) {
+        throw new Error(`Unknown category: ${categoryNum}`);
+      }
+      const catName = catItems[0].q.category_name;
+      const catUnmastered = catItems.filter(
+        (it) => it.p.consecutive_correct < MASTERY_STREAK_TARGET
+      );
+      const pool = catUnmastered.length > 0 ? catUnmastered : catItems;
+      const candidates = applyCooldown(pool, excludeIds);
+      const weights =
+        catUnmastered.length > 0
+          ? candidates.map((it) => {
+              if (it.p.needs_remediation) return WEIGHT_FAILED;
+              if (it.p.consecutive_correct > 0) return WEIGHT_IN_PROGRESS;
+              return WEIGHT_UNSEEN;
+            })
+          : candidates.map((it) => (it.p.total_wrong > 0 ? 3 : 1));
+      const chosen = weightedChoice(candidates, weights);
+      return {
+        mode: "category",
+        category_num: cnum,
+        category_name: catName,
+        question: formatQuestion(chosen.q, false),
+        progress: formatProgress(chosen.p),
+        pool_remaining: catUnmastered.length,
+        failed_remaining: activeFailed.length,
+        bookmarked_remaining: bookmarked.length,
+        all_mastered: catUnmastered.length === 0,
+        all_cleared: activeFailed.length === 0,
+      };
+    }
 
     if (mode === "bookmarked") {
       if (bookmarked.length === 0) {
@@ -506,6 +557,7 @@
       }
       saveProgressMap(kept);
     }
+    saveExamHistory([]);
     return { ok: true, dashboard: getDashboard() };
   }
 
@@ -513,9 +565,10 @@
     return JSON.stringify(
       {
         app: "sachkunde-nrw",
-        version: 1,
+        version: 2,
         exported_at: utcNowIso(),
         progress: loadProgressMap(),
+        exam_history: loadExamHistory(),
       },
       null,
       2
@@ -539,6 +592,9 @@
       }
     }
     saveProgressMap(clean);
+    if (parsed && Array.isArray(parsed.exam_history)) {
+      saveExamHistory(parsed.exam_history);
+    }
     return getDashboard();
   }
 
@@ -560,7 +616,7 @@
     };
   }
 
-  function gradeMockExam(questionIds, answersMap) {
+  function gradeMockExam(questionIds, answersMap, elapsedSeconds = 0, timedOut = false) {
     if (!Array.isArray(questionIds) || questionIds.length === 0) {
       throw new Error("question_ids must not be empty.");
     }
@@ -607,16 +663,87 @@
 
     const total = items.length;
     const passThreshold = Math.max(1, Math.round(total * MOCK_EXAM_PASS_RATIO));
+    const scorePct = total ? Math.round((correctCount / total) * 1000) / 10 : 0;
+    const passed = correctCount >= passThreshold;
+    const safeElapsed = Math.max(0, Number(elapsedSeconds) || 0);
+    const now = utcNowIso();
+
+    const history = loadExamHistory();
+    history.unshift({
+      id: Date.now(),
+      total_questions: total,
+      correct_count: correctCount,
+      unanswered_count: unansweredCount,
+      pass_threshold: passThreshold,
+      score_pct: scorePct,
+      passed,
+      elapsed_seconds: safeElapsed,
+      timed_out: Boolean(timedOut),
+      completed_at: now,
+    });
+    saveExamHistory(history);
+
     return {
       total_questions: total,
       correct_count: correctCount,
       wrong_count: total - correctCount,
       unanswered_count: unansweredCount,
       pass_threshold: passThreshold,
-      score_pct: total ? Math.round((correctCount / total) * 1000) / 10 : 0,
-      passed: correctCount >= passThreshold,
+      score_pct: scorePct,
+      passed,
+      elapsed_seconds: safeElapsed,
+      timed_out: Boolean(timedOut),
+      completed_at: now,
       items,
     };
+  }
+
+  function getExamHistory() {
+    const history = loadExamHistory();
+    let passedCount = 0;
+    let bestPct = 0;
+    for (const h of history) {
+      if (h.passed) passedCount += 1;
+      if (Number(h.score_pct) > bestPct) bestPct = Number(h.score_pct);
+    }
+    return {
+      total_exams: history.length,
+      passed_count: passedCount,
+      best_score_pct: bestPct,
+      items: history.slice(0, 20),
+    };
+  }
+
+  function searchQuestions(rawQuery) {
+    const cleaned = String(rawQuery || "").trim();
+    if (!cleaned) return { query: "", count: 0, items: [] };
+
+    const idStr = cleaned.replace(/^[#qQ]+/, "").trim();
+    const idQuery = /^\d+$/.test(idStr) ? Number(idStr) : null;
+    const needle = cleaned.toLowerCase();
+    const map = loadProgressMap();
+
+    const items = [];
+    for (const q of questionsCache) {
+      let hit = idQuery !== null && q.id === idQuery;
+      if (!hit) {
+        const parts = [
+          q.category_name,
+          q.question_text,
+          q.question_text_de || "",
+          ...Object.values(q.options || {}),
+          ...Object.values(q.options_de || {}),
+        ];
+        hit = parts.some((part) => String(part).toLowerCase().includes(needle));
+      }
+      if (hit) {
+        items.push({
+          question: formatQuestion(q, true),
+          progress: formatProgress(getProgressFor(map, q.id)),
+        });
+      }
+    }
+    return { query: cleaned, count: items.length, items };
   }
 
   async function handle(url, options = {}) {
@@ -632,11 +759,12 @@
     if (method === "GET" && path === "/api/study/next") {
       const mode = (parsedUrl.searchParams.get("mode") || "smart").toLowerCase();
       const rawEx = parsedUrl.searchParams.get("exclude") || "";
+      const rawCat = parsedUrl.searchParams.get("category");
       const excludeIds = rawEx
         .split(",")
         .map((s) => Number(s.trim()))
         .filter((n) => Number.isInteger(n) && n > 0);
-      return selectNext(mode, excludeIds);
+      return selectNext(mode, excludeIds, rawCat ? Number(rawCat) : undefined);
     }
 
     if (method === "POST" && path === "/api/study/answer") {
@@ -668,7 +796,16 @@
 
     if (method === "POST" && path === "/api/exam/grade") {
       const body = JSON.parse(options.body || "{}");
-      return gradeMockExam(body.question_ids, body.answers);
+      return gradeMockExam(body.question_ids, body.answers, body.elapsed_seconds, body.timed_out);
+    }
+
+    if (method === "GET" && path === "/api/exam/history") {
+      return getExamHistory();
+    }
+
+    if (method === "GET" && path === "/api/questions/search") {
+      const q = parsedUrl.searchParams.get("q") || "";
+      return searchQuestions(q);
     }
 
     if (method === "POST" && path === "/api/progress/reset") {

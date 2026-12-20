@@ -43,7 +43,8 @@ If you ever update `data/questions.json`, `static/css/styles.css`, or the 7 illu
 - **2× Consecutive Mastery**: Every question must be answered correctly **twice in a row** (`2/2`) to be marked mastered. Any mistake resets its streak to `0/2` while permanently tracking your lifetime miss count.
 - **Smart Study & Failed Remediation**: Randomizes unmastered questions while prioritizing failed questions (with a short cooldown so they return naturally until cleared `2/2`). Previously missed questions show a clear warning banner telling you **how many times** you missed them.
 - **Failed Questions Review & Drill**: View *Needs Retry* vs. *All Previously Missed*, inspect bilingual answers inline, or launch a focused **Drill Failed Questions** session.
-- **Mock Exam Mode (30 Q · 20 min)**: Timed 30-question random exam simulation with a 20-minute countdown, clickable 1–30 navigator, 24/30 (80%) pass mark, and full bilingual results review (without altering your Smart Study streaks).
+- **Mock Exam Mode (30 Q · 20 min) & Score History**: Timed 30-question random exam simulation with a 20-minute countdown, clickable 1–30 navigator, 24/30 (80%) pass mark, full bilingual results review, and persistent score history (without altering your Smart Study streaks).
+- **Practice by Topic & Quick Search**: Click any of the 20 exam topic cards on the Dashboard to drill that topic specifically, or use Quick Search to look up any of the 197 questions by English keyword, German keyword, or `#ID`.
 - **Dark & Light Theme**: Instant theme toggle in the top bar (defaults to your OS theme, persists automatically, and syncs Android status/navigation bars).
 - **Bookmarks ("Saved" Tab)**: Click **Save** (or press `S`) on any question to bookmark it for later review or launch **Drill Saved Questions**.
 - **Start Dashboard**: Circular Exam Readiness ring (`mastered / 197`), 4 KPI stat cards, mastery distribution bar, and 20-category progress breakdown.

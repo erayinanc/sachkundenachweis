@@ -23,7 +23,9 @@ from .engine import (
     get_dashboard_stats,
     get_failed_questions,
     get_images_status,
+    get_mock_exam_history,
     grade_mock_exam,
+    search_questions,
     select_next_question,
     toggle_bookmark,
 )
@@ -53,6 +55,8 @@ def api_dashboard():
 def api_study_next():
     mode = request.args.get("mode", "smart").strip().lower()
     raw_exclude = request.args.get("exclude", "")
+    raw_cat = request.args.get("category", "").strip()
+    category_num = int(raw_cat) if raw_cat.isdigit() else None
     exclude_ids: list[int] = []
     for token in raw_exclude.split(","):
         token = token.strip()
@@ -65,6 +69,7 @@ def api_study_next():
             current_app.config["IMAGES_DIR"],
             mode=mode,
             exclude_ids=exclude_ids,
+            category_num=category_num,
         )
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -175,6 +180,8 @@ def api_exam_grade():
         return jsonify({"error": "Invalid JSON body."}), 400
     question_ids = body.get("question_ids")
     answers = body.get("answers", {})
+    elapsed_seconds = body.get("elapsed_seconds", 0)
+    timed_out = bool(body.get("timed_out", False))
     if not isinstance(question_ids, list) or not all(
         isinstance(qid, int) and not isinstance(qid, bool) for qid in question_ids
     ):
@@ -183,12 +190,30 @@ def api_exam_grade():
         return jsonify({"error": "answers must be an object mapping question IDs to selected options."}), 400
 
     try:
-        result = grade_mock_exam(g.db, current_app.config["IMAGES_DIR"], question_ids, answers)
+        result = grade_mock_exam(
+            g.db,
+            current_app.config["IMAGES_DIR"],
+            question_ids,
+            answers,
+            elapsed_seconds=elapsed_seconds if isinstance(elapsed_seconds, int) else 0,
+            timed_out=timed_out,
+        )
     except LookupError as exc:
         return jsonify({"error": str(exc)}), 404
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(result)
+
+
+@bp.get("/api/exam/history")
+def api_exam_history():
+    return jsonify(get_mock_exam_history(g.db))
+
+
+@bp.get("/api/questions/search")
+def api_search_questions():
+    q = request.args.get("q", "")
+    return jsonify(search_questions(g.db, current_app.config["IMAGES_DIR"], q))
 
 
 @bp.post("/api/progress/reset")

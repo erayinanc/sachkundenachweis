@@ -187,8 +187,23 @@
 
       <div class="card">
         <div class="card-header-row">
+          <h2 class="section-title">Quick Search (EN / DE / #ID)</h2>
+          <span class="muted-text">197 questions</span>
+        </div>
+        <div class="search-input-wrap">
+          <input type="search" id="dashboard-search-input" class="search-input"
+                 placeholder="Search e.g. muzzle, Maulkorb, #118..."
+                 autocomplete="off" />
+          <button type="button" id="btn-search-clear" class="search-clear-btn is-hidden" aria-label="Clear search">&times;</button>
+        </div>
+        <div id="search-results-meta" class="search-results-meta is-hidden"></div>
+        <div id="search-results-list" class="failed-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
           <h2 class="section-title">Progress by Exam Topic (20 Categories)</h2>
-          <span class="muted-text">Mastered / Total</span>
+          <span class="muted-text">Tap any topic to practice</span>
         </div>
         <div class="category-grid" id="category-grid"></div>
       </div>
@@ -386,6 +401,14 @@
         <button class="btn btn-primary btn-lg" id="btn-exam-begin" type="button" style="width: 100%; max-width: 300px;">
           Start Mock Exam
         </button>
+      </div>
+
+      <div id="exam-history-card" class="card is-hidden">
+        <div class="card-header-row">
+          <h2 class="section-title">Mock Exam History</h2>
+          <span class="muted-text" id="exam-history-summary"></span>
+        </div>
+        <div id="exam-history-list" class="exam-history-list"></div>
       </div>
 
       <div id="exam-active" class="is-hidden">

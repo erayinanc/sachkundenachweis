@@ -185,3 +185,42 @@ def test_mock_exam_start_and_grade_api(client):
     # Smart Study progress remains untouched (0 attempts)
     dash = client.get("/api/dashboard").get_json()["overall"]
     assert dash["total_attempts"] == 0
+
+
+def test_category_drill_exam_history_and_bilingual_search(client):
+    # Category drill returns only questions from the requested category
+    cat_res = client.get("/api/study/next?mode=category&category=15").get_json()
+    assert cat_res["mode"] == "category"
+    assert cat_res["category_num"] == 15
+    assert cat_res["question"]["category_num"] == 15
+    assert client.get("/api/study/next?mode=category&category=99").status_code == 400
+
+    # Exam history records graded exams
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 0
+    start = client.get("/api/exam/start?count=5").get_json()
+    qids = [q["id"] for q in start["questions"]]
+    client.post(
+        "/api/exam/grade",
+        json={"question_ids": qids, "answers": {}, "elapsed_seconds": 125, "timed_out": False},
+    )
+    hist = client.get("/api/exam/history").get_json()
+    assert hist["total_exams"] == 1
+    assert hist["items"][0]["elapsed_seconds"] == 125
+    assert hist["items"][0]["passed"] is False
+
+    # Bilingual search by #ID, English keyword, and German keyword
+    by_id = client.get("/api/questions/search?q=%23118").get_json()
+    assert by_id["count"] == 1
+    assert by_id["items"][0]["question"]["id"] == 118
+
+    by_en = client.get("/api/questions/search?q=microchip").get_json()
+    assert by_en["count"] >= 1
+    assert any(it["question"]["id"] == 35 for it in by_en["items"])
+
+    by_de = client.get("/api/questions/search?q=Maulkorb").get_json()
+    assert by_de["count"] >= 1
+    assert any(it["question"]["id"] == 7 for it in by_de["items"])
+
+    # Progress reset clears exam history too
+    client.post("/api/progress/reset", json={})
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 0

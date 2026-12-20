@@ -46,6 +46,19 @@ CREATE TABLE IF NOT EXISTS attempt_history (
     answered_at           TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS mock_exam_history (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    total_questions  INTEGER NOT NULL,
+    correct_count    INTEGER NOT NULL,
+    unanswered_count INTEGER NOT NULL,
+    pass_threshold   INTEGER NOT NULL,
+    score_pct        REAL NOT NULL,
+    passed           INTEGER NOT NULL,
+    elapsed_seconds  INTEGER NOT NULL DEFAULT 0,
+    timed_out        INTEGER NOT NULL DEFAULT 0,
+    completed_at     TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_progress_remediation
     ON question_progress(needs_remediation, consecutive_correct);
 
@@ -201,3 +214,4 @@ def reset_progress(
                 """
             )
         conn.execute("DELETE FROM attempt_history")
+        conn.execute("DELETE FROM mock_exam_history")
