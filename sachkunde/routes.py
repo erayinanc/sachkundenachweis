@@ -15,7 +15,7 @@ from flask import (
     send_from_directory,
 )
 
-from .db import reset_progress
+from .db import get_settings, reset_progress, update_settings
 from .engine import (
     evaluate_answer,
     generate_mock_exam,
@@ -166,9 +166,10 @@ def api_import_pdf():
 
 @bp.get("/api/exam/start")
 def api_exam_start():
-    raw_count = request.args.get("count", "30").strip()
-    count = int(raw_count) if raw_count.isdigit() else 30
-    count = max(1, min(count, 197))
+    raw_count = request.args.get("count", "").strip()
+    count = int(raw_count) if raw_count.isdigit() else None
+    if count is not None:
+        count = max(1, min(count, 197))
     payload = generate_mock_exam(g.db, current_app.config["IMAGES_DIR"], count=count)
     return jsonify(payload)
 
@@ -216,10 +217,36 @@ def api_search_questions():
     return jsonify(search_questions(g.db, current_app.config["IMAGES_DIR"], q))
 
 
+@bp.get("/api/settings")
+def api_get_settings():
+    return jsonify(get_settings(g.db))
+
+
+@bp.post("/api/settings")
+def api_update_settings():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Invalid JSON body."}), 400
+    try:
+        updated = update_settings(g.db, body)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(updated)
+
+
 @bp.post("/api/progress/reset")
 def api_progress_reset():
     body = request.get_json(silent=True)
     clear_bookmarks = bool(isinstance(body, dict) and body.get("clear_bookmarks"))
-    reset_progress(g.db, clear_bookmarks=clear_bookmarks)
+    clear_exam_history = (
+        bool(body.get("clear_exam_history"))
+        if isinstance(body, dict) and "clear_exam_history" in body
+        else True
+    )
+    reset_progress(
+        g.db,
+        clear_bookmarks=clear_bookmarks,
+        clear_exam_history=clear_exam_history,
+    )
     stats = get_dashboard_stats(g.db, current_app.config["IMAGES_DIR"])
     return jsonify({"ok": True, "dashboard": stats})

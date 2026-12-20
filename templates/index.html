@@ -51,6 +51,12 @@
         <button class="theme-toggle-btn" id="btn-theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light theme">
           <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
         </button>
+        <button class="theme-toggle-btn" id="btn-open-settings" type="button" aria-label="Settings" title="Settings &amp; Reset">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
@@ -106,14 +112,14 @@
 
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label">Mastered (2/2)</div>
+          <div class="kpi-label" id="kpi-mastered-label">Mastered (2/2)</div>
           <div class="kpi-value text-teal" id="kpi-mastered">0 / 197</div>
-          <div class="kpi-meta">2 consecutive right</div>
+          <div class="kpi-meta" id="kpi-mastered-meta">2 consecutive right</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">In Progress (1/2)</div>
+          <div class="kpi-label" id="kpi-in-progress-label">In Progress (1/2)</div>
           <div class="kpi-value text-blue" id="kpi-in-progress">0</div>
-          <div class="kpi-meta">1 more right to master</div>
+          <div class="kpi-meta" id="kpi-in-progress-meta">1 more right to master</div>
         </div>
         <button class="kpi-card kpi-card-clickable" id="kpi-failed-card" type="button">
           <div class="kpi-label">Needs Retry</div>
@@ -140,7 +146,7 @@
         </div>
         <div class="legend-row">
           <span class="legend-item"><i class="dot dot-mastered"></i>Mastered (<span id="leg-mastered">0</span>)</span>
-          <span class="legend-item"><i class="dot dot-progress"></i>In Progress 1/2 (<span id="leg-progress">0</span>)</span>
+          <span class="legend-item"><i class="dot dot-progress"></i><span id="leg-progress-label">In Progress</span> (<span id="leg-progress">0</span>)</span>
           <span class="legend-item"><i class="dot dot-failed"></i>Needs Retry (<span id="leg-failed">0</span>)</span>
           <span class="legend-item"><i class="dot dot-unseen"></i>Unseen (<span id="leg-unseen">197</span>)</span>
         </div>
@@ -351,15 +357,15 @@
         </p>
         <div class="exam-rules-grid">
           <div class="exam-rule-box">
-            <div class="exam-rule-val">30</div>
+            <div class="exam-rule-val" id="exam-rule-count">30</div>
             <div class="exam-rule-lbl">Random Questions</div>
           </div>
           <div class="exam-rule-box">
-            <div class="exam-rule-val">20:00</div>
+            <div class="exam-rule-val" id="exam-rule-time">20:00</div>
             <div class="exam-rule-lbl">Time Limit</div>
           </div>
           <div class="exam-rule-box">
-            <div class="exam-rule-val">24 / 30</div>
+            <div class="exam-rule-val" id="exam-rule-pass">24 / 30</div>
             <div class="exam-rule-lbl">Pass Mark (80%)</div>
           </div>
         </div>
@@ -438,6 +444,156 @@
         </div>
 
         <div id="exam-review-list" class="failed-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: SETTINGS & RESET ==================== -->
+    <section id="view-settings" class="view" aria-label="Settings and Reset">
+      <div class="failed-header">
+        <div>
+          <h1 class="page-title">Settings</h1>
+          <p class="muted-text">
+            Customize mastery rules, language display, mock exam defaults, or reset your progress to practice all questions again.
+          </p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-settings-back-dash" type="button">
+          ← Dashboard
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <h2 class="section-title">Study Preferences</h2>
+          <span class="muted-text" id="settings-save-status">Saved automatically</span>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Mastery Target</div>
+              <p class="setting-desc">
+                How many consecutive correct answers mark a question as mastered (default: 2).
+              </p>
+            </div>
+            <select id="setting-mastery-target" class="setting-select" aria-label="Mastery target">
+              <option value="1">1× correct</option>
+              <option value="2" selected>2× in a row (Default)</option>
+              <option value="3">3× in a row</option>
+              <option value="4">4× in a row</option>
+              <option value="5">5× in a row</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Show German Translations</div>
+              <p class="setting-desc">
+                Display the original German wording underneath English questions and answer options.
+              </p>
+            </div>
+            <label class="toggle-switch" aria-label="Show German translations">
+              <input type="checkbox" id="setting-show-german" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Dark Theme</div>
+              <p class="setting-desc">
+                Use a low-glare dark color palette across all screens.
+              </p>
+            </div>
+            <label class="toggle-switch" aria-label="Dark theme">
+              <input type="checkbox" id="setting-dark-theme" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <h2 class="section-title">Mock Exam Defaults</h2>
+          <span class="muted-text">Applied to your next mock exam</span>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Questions per Exam</div>
+              <p class="setting-desc">
+                Number of random questions drawn from the 197-question catalog (official NRW: 30).
+              </p>
+            </div>
+            <select id="setting-exam-count" class="setting-select" aria-label="Questions per mock exam">
+              <option value="10">10 questions</option>
+              <option value="20">20 questions</option>
+              <option value="30" selected>30 questions (Default)</option>
+              <option value="50">50 questions</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Exam Time Limit</div>
+              <p class="setting-desc">
+                Countdown duration before the mock exam automatically submits (default: 20 min).
+              </p>
+            </div>
+            <select id="setting-exam-duration" class="setting-select" aria-label="Mock exam time limit">
+              <option value="10">10 minutes</option>
+              <option value="15">15 minutes</option>
+              <option value="20" selected>20 minutes (Default)</option>
+              <option value="30">30 minutes</option>
+              <option value="45">45 minutes</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <h2 class="section-title">Illustrations &amp; Data</h2>
+          <span class="muted-text">Local SQLite storage</span>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Dog Expression Pictures</div>
+              <p class="setting-desc">
+                Re-extract the 7 Category 1 illustrations from your NRW questions PDF if needed.
+              </p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-settings-pdf" type="button">
+              Import Pictures from PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card danger-card">
+        <div class="card-header-row">
+          <h2 class="section-title">Reset Study Progress</h2>
+          <span class="muted-text">Start fresh on all 197 questions</span>
+        </div>
+        <p class="setting-desc">
+          Resetting clears all mastery streaks, wrong counts, and attempt logs so every question returns to the active study pool and can be practiced again from scratch. Your settings stay intact.
+        </p>
+        <div class="settings-reset-options">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="setting-reset-exam-history" checked />
+            <span>Also clear Mock Exam score history</span>
+          </label>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="setting-reset-bookmarks" />
+            <span>Also clear all Saved bookmarks</span>
+          </label>
+        </div>
+        <div class="settings-actions-row">
+          <button class="btn btn-danger" id="btn-settings-reset" type="button">
+            Reset Progress &amp; Start Fresh
+          </button>
+        </div>
+        <div id="settings-reset-feedback" class="settings-feedback is-hidden" role="status"></div>
       </div>
     </section>
   </main>

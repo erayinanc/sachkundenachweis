@@ -16,6 +16,12 @@
     loadingNext: false,
     recentIds: [],
     imageCacheBust: Date.now(),
+    settings: {
+      mastery_target: 2,
+      show_german: true,
+      exam_question_count: 30,
+      exam_duration_minutes: 20,
+    },
   };
 
   const examState = {
@@ -51,6 +57,8 @@
     }
     const icon = $("theme-toggle-icon");
     if (icon) icon.textContent = isDark ? "☀️" : "🌙";
+    const darkToggle = $("setting-dark-theme");
+    if (darkToggle) darkToggle.checked = isDark;
     try {
       localStorage.setItem("sachkunde_theme", theme);
     } catch (_e) {}
@@ -107,6 +115,10 @@
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.view === viewName);
     });
+    const settingsBtn = $("btn-open-settings");
+    if (settingsBtn) {
+      settingsBtn.classList.toggle("is-active", viewName === "settings");
+    }
 
     if (viewName === "dashboard") {
       loadDashboard();
@@ -129,6 +141,10 @@
       loadSavedList();
     } else if (viewName === "exam") {
       renderExamView();
+    } else if (viewName === "settings") {
+      loadSettings();
+      const fb = $("settings-reset-feedback");
+      if (fb) fb.classList.add("is-hidden");
     }
   }
 
@@ -168,23 +184,25 @@
     $("hero-readiness-pct").textContent = `${Math.round(pct)}%`;
 
     // Hero copy & buttons
+    const target = o.mastery_target || state.settings.mastery_target || 2;
+    const masteryPhrase = formatMasteryPhrase(target);
     const remaining = o.total_questions - o.mastered_count;
     if (o.is_exam_ready) {
       $("hero-eyebrow").textContent = "All 197 Questions Mastered";
       $("hero-title").textContent = "You are Exam Ready!";
       $("hero-subtitle").innerHTML =
-        "You answered every single question correctly <strong>twice in a row</strong>. Use Smart Study anytime for bonus review.";
+        `You answered every single question correctly <strong>${masteryPhrase}</strong>. Use Smart Study anytime for bonus review.`;
       $("btn-start-smart").textContent = "Bonus Review";
     } else if (o.total_attempts === 0) {
       $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
       $("hero-title").textContent = "Ready to start studying?";
       $("hero-subtitle").innerHTML =
-        "Answer each of the 197 questions correctly <strong>twice in a row</strong> to reach 100% exam readiness.";
+        `Answer each of the 197 questions correctly <strong>${masteryPhrase}</strong> to reach 100% exam readiness.`;
       $("btn-start-smart").textContent = "Start Smart Study";
     } else {
       $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
       $("hero-title").textContent = `${o.mastered_count} of ${o.total_questions} questions mastered`;
-      $("hero-subtitle").innerHTML = `<strong>${pluralize(remaining, "question")}</strong> left to answer correctly twice in a row${
+      $("hero-subtitle").innerHTML = `<strong>${pluralize(remaining, "question")}</strong> left to answer correctly ${masteryPhrase}${
         o.failed_active_count > 0
           ? ` — including <strong>${pluralize(o.failed_active_count, "failed question")}</strong> queued for retry.`
           : "."
@@ -201,6 +219,20 @@
     savedHeroBtn.classList.toggle("is-hidden", o.bookmarked_count === 0);
 
     // KPIs
+    if ($("kpi-mastered-label")) $("kpi-mastered-label").textContent = `Mastered (${target}/${target})`;
+    if ($("kpi-mastered-meta")) {
+      $("kpi-mastered-meta").textContent = target === 1 ? "1 correct answer" : `${target} consecutive right`;
+    }
+    if ($("kpi-in-progress-label")) {
+      $("kpi-in-progress-label").textContent = target === 2 ? "In Progress (1/2)" : `In Progress (<${target})`;
+    }
+    if ($("kpi-in-progress-meta")) {
+      $("kpi-in-progress-meta").textContent =
+        target === 1 ? "Instant mastery enabled" : `Needs ${target} in a row`;
+    }
+    if ($("leg-progress-label")) {
+      $("leg-progress-label").textContent = target === 2 ? "In Progress 1/2" : "In Progress";
+    }
     $("kpi-mastered").textContent = `${o.mastered_count} / ${o.total_questions}`;
     $("kpi-in-progress").textContent = String(o.in_progress_count);
     $("kpi-failed").textContent = String(o.failed_active_count);
@@ -439,22 +471,24 @@
     const banner = $("q-history-banner");
     banner.className = "history-banner";
 
+    const target = progress.mastery_target || state.settings.mastery_target || 2;
     if (progress.total_wrong > 0 && progress.needs_remediation) {
       banner.classList.add("is-failed");
-      const needed = Math.max(progress.mastery_target - progress.consecutive_correct, 1);
+      const needed = Math.max(target - progress.consecutive_correct, 1);
       banner.innerHTML =
-        `<span>⚠</span><span>You got this question wrong <strong>${pluralize(progress.total_wrong, "time")}</strong> before · Streak: <strong>${progress.consecutive_correct}/${progress.mastery_target}</strong> (${needed} more right in a row to clear).</span>`;
+        `<span>⚠</span><span>You got this question wrong <strong>${pluralize(progress.total_wrong, "time")}</strong> before · Streak: <strong>${progress.consecutive_correct}/${target}</strong> (${needed} more right in a row to clear).</span>`;
     } else if (progress.total_wrong > 0 && progress.is_mastered) {
       banner.classList.add("is-warn-mastered");
       banner.innerHTML =
-        `<span>★</span><span>Mastered (2/2) · Previously missed <strong>${pluralize(progress.total_wrong, "time")}</strong>.</span>`;
-    } else if (progress.consecutive_correct === 1) {
+        `<span>★</span><span>Mastered (${target}/${target}) · Previously missed <strong>${pluralize(progress.total_wrong, "time")}</strong>.</span>`;
+    } else if (progress.consecutive_correct > 0 && !progress.is_mastered) {
       banner.classList.add("is-progress");
+      const needed = Math.max(target - progress.consecutive_correct, 1);
       banner.innerHTML =
-        `<span>✓</span><span>Answered correctly once (<strong>1/2</strong>) — get it right one more time to master!</span>`;
+        `<span>✓</span><span>Current streak: <strong>${progress.consecutive_correct}/${target}</strong> — get it right ${pluralize(needed, "more time")} in a row to master!</span>`;
     } else if (progress.is_mastered) {
       banner.classList.add("is-mastered");
-      banner.innerHTML = `<span>✓</span><span>Mastered (2/2) · Bonus review.</span>`;
+      banner.innerHTML = `<span>✓</span><span>Mastered (${target}/${target}) · Bonus review.</span>`;
     } else {
       banner.classList.add("is-hidden");
     }
@@ -953,7 +987,7 @@
     examState.grading = false;
     examState.results = null;
     try {
-      const data = await apiFetch("/api/exam/start?count=30");
+      const data = await apiFetch("/api/exam/start");
       examState.questions = data.questions || [];
       examState.answers = {};
       examState.index = 0;
@@ -1356,6 +1390,27 @@
       });
     });
 
+    // Settings & Reset view
+    $("btn-open-settings").addEventListener("click", () => switchView("settings"));
+    $("btn-settings-back-dash").addEventListener("click", () => switchView("dashboard"));
+    $("setting-mastery-target").addEventListener("change", (e) => {
+      saveSettingPatch({ mastery_target: Number(e.target.value) });
+    });
+    $("setting-show-german").addEventListener("change", (e) => {
+      saveSettingPatch({ show_german: Boolean(e.target.checked) });
+    });
+    $("setting-dark-theme").addEventListener("change", (e) => {
+      applyTheme(e.target.checked ? "dark" : "light");
+    });
+    $("setting-exam-count").addEventListener("change", (e) => {
+      saveSettingPatch({ exam_question_count: Number(e.target.value) });
+    });
+    $("setting-exam-duration").addEventListener("change", (e) => {
+      saveSettingPatch({ exam_duration_minutes: Number(e.target.value) });
+    });
+    $("btn-settings-pdf").addEventListener("click", () => openModal("modal-pdf"));
+    $("btn-settings-reset").addEventListener("click", handleSettingsReset);
+
     // Dashboard actions
     $("btn-start-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
     $("btn-start-exam-hero").addEventListener("click", () => switchView("exam"));
@@ -1511,9 +1566,107 @@
     });
   }
 
+  // ==================== SETTINGS & RESET ====================
+  function formatMasteryPhrase(target) {
+    if (target === 1) return "once";
+    if (target === 2) return "twice in a row";
+    return `${target} times in a row`;
+  }
+
+  function applySettingsToUI(settings) {
+    state.settings = { ...state.settings, ...settings };
+    const s = state.settings;
+
+    document.documentElement.dataset.hideGerman = String(!s.show_german);
+
+    if ($("setting-mastery-target")) $("setting-mastery-target").value = String(s.mastery_target);
+    if ($("setting-show-german")) $("setting-show-german").checked = Boolean(s.show_german);
+    if ($("setting-dark-theme")) {
+      $("setting-dark-theme").checked = document.documentElement.dataset.theme === "dark";
+    }
+    if ($("setting-exam-count")) $("setting-exam-count").value = String(s.exam_question_count);
+    if ($("setting-exam-duration")) $("setting-exam-duration").value = String(s.exam_duration_minutes);
+
+    // Update dynamic Mock Exam labels
+    const heroExamBtn = $("btn-start-exam-hero");
+    if (heroExamBtn) {
+      heroExamBtn.textContent = `Mock Exam (${s.exam_question_count} Q · ${s.exam_duration_minutes}m)`;
+    }
+    if ($("exam-rule-count")) $("exam-rule-count").textContent = String(s.exam_question_count);
+    if ($("exam-rule-time")) $("exam-rule-time").textContent = `${s.exam_duration_minutes}:00`;
+    if ($("exam-rule-pass")) {
+      const passMark = Math.max(1, Math.round(s.exam_question_count * 0.8));
+      $("exam-rule-pass").textContent = `${passMark} / ${s.exam_question_count}`;
+    }
+  }
+
+  async function loadSettings() {
+    try {
+      const data = await apiFetch("/api/settings");
+      applySettingsToUI(data);
+    } catch (err) {
+      console.error("Failed to load settings:", err);
+    }
+  }
+
+  async function saveSettingPatch(patch) {
+    const statusEl = $("settings-save-status");
+    if (statusEl) statusEl.textContent = "Saving…";
+    try {
+      const updated = await apiFetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      applySettingsToUI(updated);
+      if (statusEl) statusEl.textContent = "Saved";
+    } catch (err) {
+      if (statusEl) statusEl.textContent = "Save failed";
+      alert(err.message);
+    }
+  }
+
+  async function handleSettingsReset() {
+    const clearBookmarks = Boolean($("setting-reset-bookmarks")?.checked);
+    const clearExamHistory = Boolean($("setting-reset-exam-history")?.checked);
+    const confirmed = window.confirm(
+      "Reset all study streaks, wrong counts, and attempt history so you can practice all 197 questions again?"
+    );
+    if (!confirmed) return;
+
+    const btn = $("btn-settings-reset");
+    const fb = $("settings-reset-feedback");
+    btn.disabled = true;
+    try {
+      const res = await apiFetch("/api/progress/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clear_bookmarks: clearBookmarks,
+          clear_exam_history: clearExamHistory,
+        }),
+      });
+      state.recentIds = [];
+      state.currentQuestion = null;
+      if (res.dashboard) renderDashboard(res.dashboard);
+      if (fb) {
+        fb.textContent = "Progress reset! All 197 questions are back in your active study pool.";
+        fb.className = "settings-feedback is-ok";
+      }
+    } catch (err) {
+      if (fb) {
+        fb.textContent = err.message;
+        fb.className = "settings-feedback is-err";
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getPreferredTheme());
     bindEvents();
+    loadSettings();
     loadDashboard();
   });
 })();
