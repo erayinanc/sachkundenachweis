@@ -30,7 +30,7 @@ Ships in two synchronized forms from one repo:
 - `store-assets/` — Google Play Store `icon-512.png`, `feature-graphic-1024x500.png`, and `play-store-listing.md`.
 - `play-keystore/` — **Gitignored local private Google Play upload keystore** (`sachkunde-upload.p12` + `GITHUB_SECRETS_READY.txt`). Never commit or delete.
 - `tests/` — `pytest` suite (`test_data_integrity.py`, `test_engine.py`, `test_api.py`, `test_android_assets.py`).
-- `.github/workflows/build-apk.yml` — Builds `sachkunde-nrw.apk` and (when GitHub Secrets `UPLOAD_KEYSTORE_*` are configured) signed `sachkundenachweis-ueben-release.aab`, attaching `dist/*` to GitHub Releases on `v*` tags.
+- `.github/workflows/build-apk.yml` — Builds `sachkunde-nrw.apk` (attached to GitHub Releases on `v*` tags) and (when GitHub Secrets `UPLOAD_KEYSTORE_*` are configured) signed `sachkundenachweis-ueben-release.aab` (uploaded strictly as a GitHub Actions artifact for Play Console).
 
 ## Common Commands (Windows PowerShell)
 ```powershell
