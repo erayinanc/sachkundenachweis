@@ -30,14 +30,14 @@ val hasReleaseSigning =
 
 android {
     namespace = "de.sachkunde.nrw"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sachkundenachweis.ueben"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.1"
+        targetSdk = 36
+        versionCode = 11
+        versionName = "1.0.2"
     }
 
     signingConfigs {
