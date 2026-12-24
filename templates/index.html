@@ -30,24 +30,27 @@
         </span>
         <span class="brand-text">
           <span class="brand-title">Sachkunde NRW</span>
-          <span class="brand-sub">197 Official Questions · EN / DE</span>
+          <span class="brand-sub" data-i18n="brand_sub">197 Official Questions · EN / DE</span>
         </span>
       </button>
 
       <div class="topbar-right">
         <nav class="nav-tabs" aria-label="Main navigation">
-          <button class="nav-tab is-active" data-view="dashboard" type="button">Dashboard</button>
-          <button class="nav-tab" data-view="study" type="button">Smart Study</button>
-          <button class="nav-tab" data-view="exam" type="button">Mock Exam</button>
+          <button class="nav-tab is-active" data-view="dashboard" data-i18n="nav_dashboard" type="button">Dashboard</button>
+          <button class="nav-tab" data-view="study" data-i18n="nav_study" type="button">Smart Study</button>
+          <button class="nav-tab" data-view="exam" data-i18n="nav_exam" type="button">Mock Exam</button>
           <button class="nav-tab" data-view="failed" type="button">
-            Failed
+            <span data-i18n="nav_failed">Failed</span>
             <span class="nav-badge is-hidden" id="nav-failed-badge">0</span>
           </button>
           <button class="nav-tab" data-view="saved" type="button">
-            Saved
+            <span data-i18n="nav_saved">Saved</span>
             <span class="nav-badge nav-badge-amber is-hidden" id="nav-saved-badge">0</span>
           </button>
         </nav>
+        <button class="theme-toggle-btn lang-toggle-btn" id="btn-lang-toggle" type="button" aria-label="Switch language (DE / EN)" title="Sprache wechseln (DE / EN)">
+          <span id="lang-toggle-label">DE</span>
+        </button>
         <button class="theme-toggle-btn" id="btn-theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light theme">
           <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
         </button>
@@ -83,7 +86,7 @@
           </svg>
           <div class="hero-ring-label">
             <span class="ring-pct" id="hero-readiness-pct">0%</span>
-            <span class="ring-caption">Exam Ready</span>
+            <span class="ring-caption" data-i18n="ring_exam_ready">Exam Ready</span>
           </div>
         </div>
 
@@ -122,12 +125,12 @@
           <div class="kpi-meta" id="kpi-in-progress-meta">1 more right to master</div>
         </div>
         <button class="kpi-card kpi-card-clickable" id="kpi-failed-card" type="button">
-          <div class="kpi-label">Needs Retry</div>
+          <div class="kpi-label" data-i18n="kpi_needs_retry">Needs Retry</div>
           <div class="kpi-value text-red" id="kpi-failed">0</div>
           <div class="kpi-meta" id="kpi-failed-meta">0 ever missed · click to review</div>
         </button>
         <div class="kpi-card">
-          <div class="kpi-label">Overall Accuracy</div>
+          <div class="kpi-label" data-i18n="kpi_accuracy">Overall Accuracy</div>
           <div class="kpi-value" id="kpi-accuracy">—</div>
           <div class="kpi-meta" id="kpi-attempts">0 answers submitted</div>
         </div>
@@ -135,7 +138,7 @@
 
       <div class="card distribution-card">
         <div class="card-header-row">
-          <h2 class="section-title">Mastery Distribution</h2>
+          <h2 class="section-title" data-i18n="section_distribution">Mastery Distribution</h2>
           <span class="muted-text" id="dist-summary">0 of 197 mastered</span>
         </div>
         <div class="stacked-bar" aria-label="Mastery breakdown">
@@ -145,20 +148,21 @@
           <div class="seg seg-unseen" id="seg-unseen" style="width: 100%"></div>
         </div>
         <div class="legend-row">
-          <span class="legend-item"><i class="dot dot-mastered"></i>Mastered (<span id="leg-mastered">0</span>)</span>
+          <span class="legend-item"><i class="dot dot-mastered"></i><span data-i18n="leg_mastered">Mastered</span> (<span id="leg-mastered">0</span>)</span>
           <span class="legend-item"><i class="dot dot-progress"></i><span id="leg-progress-label">In Progress</span> (<span id="leg-progress">0</span>)</span>
-          <span class="legend-item"><i class="dot dot-failed"></i>Needs Retry (<span id="leg-failed">0</span>)</span>
-          <span class="legend-item"><i class="dot dot-unseen"></i>Unseen (<span id="leg-unseen">197</span>)</span>
+          <span class="legend-item"><i class="dot dot-failed"></i><span data-i18n="leg_failed">Needs Retry</span> (<span id="leg-failed">0</span>)</span>
+          <span class="legend-item"><i class="dot dot-unseen"></i><span data-i18n="leg_unseen">Unseen</span> (<span id="leg-unseen">197</span>)</span>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header-row">
-          <h2 class="section-title">Quick Search (All 197 Questions · EN / DE / #ID)</h2>
-          <span class="muted-text">Look up any rule or keyword</span>
+          <h2 class="section-title" data-i18n="section_search">Quick Search (All 197 Questions · EN / DE / #ID)</h2>
+          <span class="muted-text" data-i18n="search_sub">Look up any rule or keyword</span>
         </div>
         <div class="search-input-wrap">
           <input type="search" id="dashboard-search-input" class="search-input"
+                 data-i18n-placeholder="search_placeholder"
                  placeholder="Search e.g. muzzle, Maulkorb, leash, #118, microchip..."
                  autocomplete="off" />
           <button type="button" id="btn-search-clear" class="search-clear-btn is-hidden" aria-label="Clear search">&times;</button>
@@ -169,8 +173,8 @@
 
       <div class="card">
         <div class="card-header-row">
-          <h2 class="section-title">Progress by Exam Topic (20 Categories)</h2>
-          <span class="muted-text">Click any topic to practice · Mastered / Total</span>
+          <h2 class="section-title" data-i18n="section_topics">Progress by Exam Topic (20 Categories)</h2>
+          <span class="muted-text" data-i18n="topics_sub">Click any topic to practice · Mastered / Total</span>
         </div>
         <div class="category-grid" id="category-grid"></div>
       </div>
@@ -250,7 +254,7 @@
 
         <h2 class="q-text" id="q-text"></h2>
         <p class="q-text-de is-hidden" id="q-text-de"></p>
-        <p class="q-hint">Select all correct answers — one, several, or all options may be correct.</p>
+        <p class="q-hint" data-i18n="q_hint">Select all correct answers — one, several, or all options may be correct.</p>
 
         <div id="q-image-wrap" class="q-image-wrap is-hidden">
           <img id="q-image" class="q-image" alt="Dog expressive behaviour illustration" />
@@ -266,10 +270,10 @@
         <div class="q-actions-row">
           <span class="kbd-hint" id="kbd-hint">Keys: A–D or 1–4 · S to save · Enter to submit</span>
           <div class="q-action-buttons">
-            <button class="btn btn-primary btn-lg" id="btn-check-answer" type="button" disabled>
+            <button class="btn btn-primary btn-lg" id="btn-check-answer" data-i18n="btn_check_answer" type="button" disabled>
               Check Answer
             </button>
-            <button class="btn btn-primary btn-lg is-hidden" id="btn-next-question" type="button">
+            <button class="btn btn-primary btn-lg is-hidden" id="btn-next-question" data-i18n="btn_next_question" type="button">
               Next Question →
             </button>
           </div>
@@ -281,22 +285,22 @@
     <section id="view-failed" class="view" aria-label="Failed Questions">
       <div class="failed-header">
         <div>
-          <h1 class="page-title">Failed Questions</h1>
-          <p class="muted-text">
-            Track questions you missed, review the exact correct answers, and drill them until you pass each twice in a row.
+          <h1 class="page-title" data-i18n="failed_title">Failed Questions</h1>
+          <p class="muted-text" data-i18n="failed_subtitle">
+            Track questions you missed, review the exact correct answers, and drill them until mastered.
           </p>
         </div>
         <button class="btn btn-primary is-hidden" id="btn-drill-failed" type="button">
-          Drill Failed Questions (<span id="btn-drill-failed-count">0</span>)
+          <span data-i18n="mode_failed">Drill Failed Questions</span> (<span id="btn-drill-failed-count">0</span>)
         </button>
       </div>
 
       <div class="filter-bar">
         <button class="filter-pill is-active" id="filter-active" data-scope="active" type="button">
-          Needs Retry (<span id="count-scope-active">0</span>)
+          <span data-i18n="filter_needs_retry">Needs Retry</span> (<span id="count-scope-active">0</span>)
         </button>
         <button class="filter-pill" id="filter-all" data-scope="all" type="button">
-          All Previously Missed (<span id="count-scope-all">0</span>)
+          <span data-i18n="filter_all_missed">All Previously Missed</span> (<span id="count-scope-all">0</span>)
         </button>
       </div>
 
@@ -318,24 +322,24 @@
     <section id="view-saved" class="view" aria-label="Saved Questions">
       <div class="failed-header">
         <div>
-          <h1 class="page-title">Saved Questions</h1>
-          <p class="muted-text">
-            Questions you bookmarked to check later — inspect both English and German wording or drill only your saved list.
+          <h1 class="page-title" data-i18n="saved_title">Saved Questions</h1>
+          <p class="muted-text" data-i18n="saved_subtitle">
+            Questions you bookmarked to check later — inspect both languages or drill only your saved list.
           </p>
         </div>
         <button class="btn btn-primary is-hidden" id="btn-drill-saved" type="button">
-          Drill Saved Questions (<span id="btn-drill-saved-count">0</span>)
+          <span data-i18n="mode_saved">Drill Saved Questions</span> (<span id="btn-drill-saved-count">0</span>)
         </button>
       </div>
 
       <div id="saved-empty" class="card empty-state is-hidden">
         <div class="empty-icon empty-icon-amber">★</div>
-        <h2>No saved questions yet</h2>
-        <p>
-          Click the <strong>Save</strong> button (or press <strong>S</strong>) on any question while studying to bookmark it here for later review.
+        <h2 data-i18n="saved_empty_title">No saved questions yet</h2>
+        <p data-i18n="saved_empty_desc">
+          Click the Save button on any question while studying to bookmark it here for later review.
         </p>
         <div class="empty-actions">
-          <button class="btn btn-primary" id="btn-saved-to-smart" type="button">Go to Smart Study</button>
+          <button class="btn btn-primary" id="btn-saved-to-smart" data-i18n="btn_go_smart" type="button">Go to Smart Study</button>
         </div>
       </div>
 
@@ -351,32 +355,32 @@
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
         </div>
-        <h1 class="page-title">NRW Mock Exam</h1>
-        <p class="muted-text" style="max-width: 520px; margin: 0 auto;">
+        <h1 class="page-title" data-i18n="exam_title">NRW Mock Exam</h1>
+        <p class="muted-text" data-i18n="exam_subtitle" style="max-width: 520px; margin: 0 auto;">
           Simulate the real Sachkundenachweis exam with random questions and a strict countdown timer. Answers are graded together at the end and won't overwrite your Smart Study streaks.
         </p>
         <div class="exam-rules-grid">
           <div class="exam-rule-box">
             <div class="exam-rule-val" id="exam-rule-count">30</div>
-            <div class="exam-rule-lbl">Random Questions</div>
+            <div class="exam-rule-lbl" data-i18n="exam_rule_questions">Random Questions</div>
           </div>
           <div class="exam-rule-box">
             <div class="exam-rule-val" id="exam-rule-time">20:00</div>
-            <div class="exam-rule-lbl">Time Limit</div>
+            <div class="exam-rule-lbl" data-i18n="exam_rule_time">Time Limit</div>
           </div>
           <div class="exam-rule-box">
             <div class="exam-rule-val" id="exam-rule-pass">24 / 30</div>
-            <div class="exam-rule-lbl">Pass Mark (80%)</div>
+            <div class="exam-rule-lbl" data-i18n="exam_rule_pass">Pass Mark (80%)</div>
           </div>
         </div>
-        <button class="btn btn-primary btn-lg" id="btn-exam-begin" type="button">
+        <button class="btn btn-primary btn-lg" id="btn-exam-begin" data-i18n="btn_exam_begin" type="button">
           Start Mock Exam
         </button>
       </div>
 
       <div id="exam-history-card" class="card is-hidden">
         <div class="card-header-row">
-          <h2 class="section-title">Mock Exam History</h2>
+          <h2 class="section-title" data-i18n="exam_history_title">Mock Exam History</h2>
           <span class="muted-text" id="exam-history-summary"></span>
         </div>
         <div id="exam-history-list" class="exam-history-list"></div>
@@ -451,46 +455,59 @@
     <section id="view-settings" class="view" aria-label="Settings and Reset">
       <div class="failed-header">
         <div>
-          <h1 class="page-title">Settings</h1>
-          <p class="muted-text">
-            Customize mastery rules, language display, mock exam defaults, or reset your progress to practice all questions again.
+          <h1 class="page-title" data-i18n="settings_title">Settings</h1>
+          <p class="muted-text" data-i18n="settings_subtitle">
+            Customize language, mastery rules, mock exam defaults, backup files, or reset your progress.
           </p>
         </div>
-        <button class="btn btn-ghost btn-sm" id="btn-settings-back-dash" type="button">
+        <button class="btn btn-ghost btn-sm" id="btn-settings-back-dash" data-i18n="btn_back_dash" type="button">
           ← Dashboard
         </button>
       </div>
 
       <div class="card">
         <div class="card-header-row">
-          <h2 class="section-title">Study Preferences</h2>
-          <span class="muted-text" id="settings-save-status">Saved automatically</span>
+          <h2 class="section-title" data-i18n="settings_study_prefs">Study Preferences</h2>
+          <span class="muted-text" id="settings-save-status" data-i18n="settings_saved_auto">Saved automatically</span>
         </div>
         <div class="settings-list">
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-title">Mastery Target</div>
-              <p class="setting-desc">
-                How many consecutive correct answers mark a question as mastered (default: 2).
+              <div class="setting-title" data-i18n="setting_lang_title">App Language</div>
+              <p class="setting-desc" data-i18n="setting_lang_desc">
+                Switch UI text and primary question language between English and German.
               </p>
             </div>
-            <select id="setting-mastery-target" class="setting-select" aria-label="Mastery target">
-              <option value="1">1× correct</option>
-              <option value="2" selected>2× in a row (Default)</option>
-              <option value="3">3× in a row</option>
-              <option value="4">4× in a row</option>
-              <option value="5">5× in a row</option>
+            <select id="setting-ui-language" class="setting-select" aria-label="App language">
+              <option value="de" selected>Deutsch (DE)</option>
+              <option value="en">English (EN)</option>
             </select>
           </div>
 
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-title">Show German Translations</div>
-              <p class="setting-desc">
+              <div class="setting-title" data-i18n="setting_mastery_title">Mastery Target</div>
+              <p class="setting-desc" data-i18n="setting_mastery_desc">
+                How many consecutive correct answers mark a question as mastered (default: 2).
+              </p>
+            </div>
+            <select id="setting-mastery-target" class="setting-select" aria-label="Mastery target">
+              <option value="1">1×</option>
+              <option value="2" selected>2× (Default)</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+              <option value="5">5×</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title" id="setting-secondary-title" data-i18n="setting_secondary_title">Show German Translations</div>
+              <p class="setting-desc" id="setting-secondary-desc" data-i18n="setting_secondary_desc">
                 Display the original German wording underneath English questions and answer options.
               </p>
             </div>
-            <label class="toggle-switch" aria-label="Show German translations">
+            <label class="toggle-switch" aria-label="Show secondary language translations">
               <input type="checkbox" id="setting-show-german" checked />
               <span class="toggle-slider"></span>
             </label>
@@ -498,8 +515,8 @@
 
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-title">Shuffle Answer Options</div>
-              <p class="setting-desc">
+              <div class="setting-title" data-i18n="setting_shuffle_title">Shuffle Answer Options</div>
+              <p class="setting-desc" data-i18n="setting_shuffle_desc">
                 Randomize the order of answer choices each time a question appears (always graded against the official answer key).
               </p>
             </div>
@@ -511,8 +528,8 @@
 
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-title">Dark Theme</div>
-              <p class="setting-desc">
+              <div class="setting-title" data-i18n="setting_dark_title">Dark Theme</div>
+              <p class="setting-desc" data-i18n="setting_dark_desc">
                 Use a low-glare dark color palette across all screens.
               </p>
             </div>
@@ -526,38 +543,38 @@
 
       <div class="card">
         <div class="card-header-row">
-          <h2 class="section-title">Mock Exam Defaults</h2>
-          <span class="muted-text">Applied to your next mock exam</span>
+          <h2 class="section-title" data-i18n="settings_exam_defaults">Mock Exam Defaults</h2>
+          <span class="muted-text" data-i18n="settings_exam_sub">Applied to your next mock exam</span>
         </div>
         <div class="settings-list">
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-title">Questions per Exam</div>
-              <p class="setting-desc">
+              <div class="setting-title" data-i18n="setting_exam_count_title">Questions per Exam</div>
+              <p class="setting-desc" data-i18n="setting_exam_count_desc">
                 Number of random questions drawn from the 197-question catalog (official NRW: 30).
               </p>
             </div>
             <select id="setting-exam-count" class="setting-select" aria-label="Questions per mock exam">
-              <option value="10">10 questions</option>
-              <option value="20">20 questions</option>
-              <option value="30" selected>30 questions (Default)</option>
-              <option value="50">50 questions</option>
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="30" selected>30 (Default)</option>
+              <option value="50">50</option>
             </select>
           </div>
 
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-title">Exam Time Limit</div>
-              <p class="setting-desc">
+              <div class="setting-title" data-i18n="setting_exam_time_title">Exam Time Limit</div>
+              <p class="setting-desc" data-i18n="setting_exam_time_desc">
                 Countdown duration before the mock exam automatically submits (default: 20 min).
               </p>
             </div>
             <select id="setting-exam-duration" class="setting-select" aria-label="Mock exam time limit">
-              <option value="10">10 minutes</option>
-              <option value="15">15 minutes</option>
-              <option value="20" selected>20 minutes (Default)</option>
-              <option value="30">30 minutes</option>
-              <option value="45">45 minutes</option>
+              <option value="10">10 min</option>
+              <option value="15">15 min</option>
+              <option value="20" selected>20 min (Default)</option>
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
             </select>
           </div>
         </div>
@@ -565,18 +582,45 @@
 
       <div class="card">
         <div class="card-header-row">
-          <h2 class="section-title">Illustrations &amp; Data</h2>
-          <span class="muted-text">Local SQLite storage</span>
+          <h2 class="section-title" data-i18n="settings_backup_title">Backup &amp; Restore</h2>
+          <span class="muted-text" data-i18n="settings_backup_sub">Portable JSON file (Desktop ↔ Android)</span>
         </div>
         <div class="settings-list">
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-title">Dog Expression Pictures</div>
-              <p class="setting-desc">
+              <div class="setting-title" data-i18n="setting_backup_file_title">Save or Load Backup File (.json)</div>
+              <p class="setting-desc" data-i18n="setting_backup_file_desc">
+                Save your progress, bookmarks, exam history, and settings as a .json file on your device or restore from a saved file.
+              </p>
+            </div>
+            <div class="settings-actions-row">
+              <button class="btn btn-primary btn-sm" id="btn-backup-save-file" data-i18n="btn_save_backup_file" type="button">
+                Save Backup (.json)
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btn-backup-load-file" data-i18n="btn_load_backup_file" type="button">
+                Load Backup (.json)
+              </button>
+              <input type="file" id="backup-file-input" accept=".json,application/json" class="is-hidden" />
+            </div>
+          </div>
+        </div>
+        <div id="settings-backup-feedback" class="settings-feedback is-hidden" role="status"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <h2 class="section-title" data-i18n="settings_illustrations_title">Illustrations &amp; Data</h2>
+          <span class="muted-text">SQLite</span>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title" data-i18n="setting_pdf_title">Dog Expression Pictures</div>
+              <p class="setting-desc" data-i18n="setting_pdf_desc">
                 Re-extract the 7 Category 1 illustrations from your NRW questions PDF if needed.
               </p>
             </div>
-            <button class="btn btn-secondary btn-sm" id="btn-settings-pdf" type="button">
+            <button class="btn btn-secondary btn-sm" id="btn-settings-pdf" data-i18n="btn_import_pdf" type="button">
               Import Pictures from PDF
             </button>
           </div>
@@ -585,24 +629,24 @@
 
       <div class="card danger-card">
         <div class="card-header-row">
-          <h2 class="section-title">Reset Study Progress</h2>
-          <span class="muted-text">Start fresh on all 197 questions</span>
+          <h2 class="section-title" data-i18n="settings_reset_title">Reset Study Progress</h2>
+          <span class="muted-text" data-i18n="settings_reset_sub">Start fresh on all 197 questions</span>
         </div>
-        <p class="setting-desc">
+        <p class="setting-desc" data-i18n="settings_reset_desc">
           Resetting clears all mastery streaks, wrong counts, and attempt logs so every question returns to the active study pool and can be practiced again from scratch. Your settings stay intact.
         </p>
         <div class="settings-reset-options">
           <label class="checkbox-inline">
             <input type="checkbox" id="setting-reset-exam-history" checked />
-            <span>Also clear Mock Exam score history</span>
+            <span data-i18n="chk_reset_exam_history">Also clear Mock Exam score history</span>
           </label>
           <label class="checkbox-inline">
             <input type="checkbox" id="setting-reset-bookmarks" />
-            <span>Also clear all Saved bookmarks</span>
+            <span data-i18n="chk_reset_bookmarks">Also clear all Saved bookmarks</span>
           </label>
         </div>
         <div class="settings-actions-row">
-          <button class="btn btn-danger" id="btn-settings-reset" type="button">
+          <button class="btn btn-danger" id="btn-settings-reset" data-i18n="btn_settings_reset" type="button">
             Reset Progress &amp; Start Fresh
           </button>
         </div>
@@ -661,6 +705,7 @@
     </div>
   </div>
 
+  <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

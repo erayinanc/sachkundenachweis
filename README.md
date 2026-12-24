@@ -1,10 +1,56 @@
-# Sachkunde NRW — Dog Owner Exam Trainer
+# Sachkunde NRW — Lern-App für den Sachkundenachweis (§ 11 LHundG NRW)
 
-A lightweight, offline-first Python web application for studying the **NRW Sachkundenachweis (§ 11 LHundG NRW)** dog owner exam. Includes all **197 official multiple-choice questions** across **20 categories** in **English with German translations underneath** and all **7 auto-cropped dog-expression illustrations**.
+> **Sprache / Language:** **Deutsch** (unten: [English version](#english))
+
+Eine schlanke, vollständig offline nutzbare Lern-App (Desktop-Web-App & eigenständige Android-`.apk`) zur Vorbereitung auf den **Sachkundenachweis für Hundehalter in NRW (§ 11 LHundG NRW)**. Enthält alle **197 offiziellen Multiple-Choice-Fragen** aus **20 Themengebieten** auf **Deutsch** (Standard) mit **englischer Übersetzung darunter** sowie alle **7 Bilder zum Ausdrucksverhalten von Hunden**.
 
 ---
 
-## 1-Click Start on Windows
+## Deutsch
+
+### 1-Klick-Start unter Windows
+Doppelklicke einfach auf **[Start Sachkunde NRW.bat](Start%20Sachkunde%20NRW.bat)** in diesem Ordner.
+
+Was automatisch passiert:
+1. Nutzt die lokale Python-Umgebung (`.venv`) — oder legt sie auf einem neuen PC automatisch an und installiert `requirements.txt`.
+2. Startet den lokalen Flask-Server und öffnet **http://127.0.0.1:5050** im Browser.
+3. Falls die App bereits läuft, wird einfach das Browserfenster geöffnet.
+4. Lass das kleine Konsolenfenster während des Lernens offen; schließen (oder `Strg+C`) beendet den Server.
+
+> **Tipp — Desktop-Verknüpfung:** Rechtsklick auf `Start Sachkunde NRW.bat` → **Weitere Optionen anzeigen** → **Senden an** → **Desktop (Verknüpfung erstellen)**.
+
+---
+
+### Android-App (`.apk` — 100 % Offline)
+Eine eigenständige Android-App liegt in `android/` (Kotlin-WebView mit allen 197 zweisprachigen Fragen, allen 7 Bildern, lokalem Speicher und JSON-Dateisicherung — benötigt **keinerlei Berechtigungen**, nicht einmal Internet).
+
+- **Fertige `.apk` herunterladen:** Lade **`sachkunde-nrw.apk`** direkt von der **[GitHub Releases](https://github.com/erayinanc/sachkundenachweis/releases)**-Seite auf dein Android-Smartphone herunter und tippe darauf zum Installieren (ggf. *Unbekannte Apps installieren* erlauben).
+- Updates ab `v0.2+` installieren sich sauber über bestehende Versionen, ohne deinen Lernfortschritt zu löschen.
+
+---
+
+### Funktionen (DE / EN)
+- **Zweisprachige Oberfläche (Deutsch als Standard, Englisch umschaltbar):** Wechsle per `DE` / `EN`-Button in der oberen Leiste oder in den **Einstellungen** jederzeit zwischen Deutsch und Englisch. Im deutschen Modus stehen deutsche Fragen und Antworten im Vordergrund und die englische Übersetzung darunter (und umgekehrt im englischen Modus). Die Zweitsprache lässt sich in den Einstellungen ein- oder ausblenden.
+- **Sicheres Mischen der Antwortoptionen:** Antwortmöglichkeiten werden bei jeder Frage zufällig gemischt (in den Einstellungen an-/abschaltbar); die Auswertung erfolgt immer zuverlässig anhand des offiziellen Lösungsschlüssels.
+- **Mehrfachauswahl wie in der echten Prüfung:** 1, 2, 3 oder alle 4 Antworten können richtig sein (exakte Übereinstimmung erforderlich). Nach dem Prüfen werden richtige, fehlende und falsche Antworten sofort farblich markiert.
+- **Konfigurierbares Meisterschaftsziel (Standard: 2× in Folge):** Wähle in den Einstellungen `1×` bis `5×` richtige Antworten hintereinander. Ein Fehler setzt die Serie zurück und merkt sich dauerhaft die Fehleranzahl.
+- **Lernmodus & Fehlerfragen-Training:** Priorisiert falsch beantwortete Fragen mit kurzer Abkühlphase, zeigt an, wie oft du eine Frage falsch hattest, und bietet gezieltes **Fehlerfragen üben**.
+- **Probeprüfung (Standard: 30 Fragen · 20 Min.) & Prüfungsverlauf:** Zeitgesteuerte Prüfungssimulation mit 80-%-Bestehensgrenze (Anzahl Fragen und Zeitlimit in den Einstellungen anpassbar), ohne deine Lernserien zu verändern.
+- **Themengebiete & Schnellsuche:** Klicke eines der 20 Themengebiete an, um gezielt zu üben, oder durchsuche alle 197 Fragen nach deutschen Begriffen, englischen Begriffen oder `#Nummer`.
+- **Backup & Wiederherstellung als `.json`-Datei:** Speichere deinen kompletten Lernfortschritt, gemerkte Fragen, Prüfungsverlauf und Einstellungen direkt als `.json`-Datei auf deinem Gerät (Android-Dateiauswahl ohne Extra-Berechtigungen oder Desktop-Download) — portabel zwischen Desktop und Android!
+- **Dunkles & Helles Design** sowie **Fortschritt zurücksetzen** direkt auf der Einstellungsseite.
+
+---
+
+<a id="english"></a>
+
+## English
+
+A lightweight, offline-first Python web application and standalone Android `.apk` for studying the **NRW Sachkundenachweis (§ 11 LHundG NRW)** dog owner exam. Includes all **197 official multiple-choice questions** across **20 categories** in **German (default) & English** and all **7 auto-cropped dog-expression illustrations**.
+
+---
+
+### 1-Click Start on Windows
 
 Double-click **[Start Sachkunde NRW.bat](Start%20Sachkunde%20NRW.bat)** in this folder.
 
@@ -18,17 +64,17 @@ What it does automatically:
 
 ---
 
-## Android App (`.apk` — 100% Offline)
+### Android App (`.apk` — 100% Offline)
 
-An offline standalone Android app lives in `android/` (Kotlin WebView shell bundling all 197 bilingual EN/DE questions, all 7 dog illustrations, `localStorage` persistence, bookmarks, failed-question remediation, and JSON backup/restore — requires **zero** permissions, not even Internet!).
+An offline standalone Android app lives in `android/` (Kotlin WebView shell bundling all 197 bilingual DE/EN questions, all 7 dog illustrations, `localStorage` persistence, bookmarks, failed-question remediation, and native `.json` file backup/restore — requires **zero** permissions, not even Internet!).
 
-### Downloading the Pre-Built `.apk`
+#### Downloading the Pre-Built `.apk`
 Download **`sachkunde-nrw.apk`** directly from the **[GitHub Releases](https://github.com/erayinanc/sachkundenachweis/releases)** page on your Android phone and tap it to install (enable *Install unknown apps* if prompted).
 
-Every push to `main` also builds a fresh `sachkunde-nrw-apk` artifact under the **Actions** tab, and pushing any `v*` tag (e.g., `git tag v0.1 && git push origin v0.1`) automatically creates a GitHub Release with `sachkunde-nrw.apk` attached.
+Every push to `main` also builds a fresh `sachkunde-nrw-apk` artifact under the **Actions** tab, and pushing any `v*` tag (e.g., `git tag v0.7 && git push origin v0.7`) automatically creates a GitHub Release with `sachkunde-nrw.apk` attached.
 
-### Syncing Changes into the Android Bundle
-If you ever update `data/questions.json`, `static/css/styles.css`, or the 7 illustrations, sync them into `android/app/src/main/assets/www/` before pushing:
+#### Syncing Changes into the Android Bundle
+If you ever update `data/questions.json`, `static/css/styles.css`, `static/js/i18n.js`, or the 7 illustrations, sync them into `android/app/src/main/assets/www/` before pushing:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\sync_android_assets.py
@@ -36,119 +82,53 @@ If you ever update `data/questions.json`, `static/css/styles.css`, or the 7 illu
 
 ---
 
-## Features
+### Features
 
-- **Bilingual EN / DE Questions & Answers**: Displays the official German question and every German answer option directly underneath the English text in smaller, softer gray font.
+- **Bilingual DE / EN UI & Language Swap (German Default)**: Switch the entire interface and primary question/answer language between **German** (default) and **English** (`DE` / `EN` button in the top bar or in Settings). In German mode, German questions and answers appear as the main text with English underneath; in English mode, English is primary with German underneath. The secondary-language toggle hides/shows whichever translation is underneath.
+- **Portable `.json` File Backup & Restore**: Save your progress, bookmarks, exam history, and settings directly to a `.json` file on your device (Android native file picker with zero extra permissions, or Desktop download) and restore it anytime — even across Desktop and Android.
+- **Safe Answer Option Shuffling**: Randomizes answer option order each time a question appears (toggleable in Settings, ON by default) while always grading against the official canonical answer key.
 - **Multi-Select Exam Grading**: Questions can have 1, 2, 3, or all 4 answers correct (exact match required, matching the real exam). Immediately highlights correct, missed, and wrongly selected choices after submission.
-- **2× Consecutive Mastery**: Every question must be answered correctly **twice in a row** (`2/2`) to be marked mastered. Any mistake resets its streak to `0/2` while permanently tracking your lifetime miss count.
-- **Smart Study & Failed Remediation**: Randomizes unmastered questions while prioritizing failed questions (with a short cooldown so they return naturally until cleared `2/2`). Previously missed questions show a clear warning banner telling you **how many times** you missed them.
+- **Configurable Mastery Target (Default: 2× in a Row)**: Choose `1×`–`5×` consecutive correct answers in Settings. Any mistake resets its streak to `0` while permanently tracking your lifetime miss count.
+- **Smart Study & Failed Remediation**: Randomizes unmastered questions while prioritizing failed questions (with a short cooldown so they return naturally until cleared). Previously missed questions show a clear warning banner telling you **how many times** you missed them.
 - **Failed Questions Review & Drill**: View *Needs Retry* vs. *All Previously Missed*, inspect bilingual answers inline, or launch a focused **Drill Failed Questions** session.
-- **Mock Exam Mode (30 Q · 20 min) & Score History**: Timed 30-question random exam simulation with a 20-minute countdown, clickable 1–30 navigator, 24/30 (80%) pass mark, full bilingual results review, and persistent score history (without altering your Smart Study streaks).
-- **Practice by Topic & Quick Search**: Click any of the 20 exam topic cards on the Dashboard to drill that topic specifically, or use Quick Search to look up any of the 197 questions by English keyword, German keyword, or `#ID`.
+- **Mock Exam Mode (Default: 30 Q · 20 min) & Score History**: Timed random exam simulation with configurable question count and time limit, clickable navigator, 80% pass mark, full bilingual results review, and persistent score history (without altering your Smart Study streaks).
+- **Practice by Topic & Quick Search**: Click any of the 20 exam topic cards on the Dashboard to drill that topic specifically, or use Quick Search to look up any of the 197 questions by German keyword, English keyword, or `#ID`.
 - **Dark & Light Theme**: Instant theme toggle in the top bar (defaults to your OS theme, persists automatically, and syncs Android status/navigation bars).
-- **Settings & Reset Page**: Customize how many consecutive correct answers count as mastered (`1×`–`5×`, default `2×`), toggle German translations on/off, toggle answer option shuffling on/off (default ON, always graded against the official answer key), configure Mock Exam question count and time limit, and reset study progress cleanly to practice all 197 questions again.
+- **Settings & Reset Page**: Configure language, mastery target, secondary translations, option shuffling, mock exam defaults, `.json` file backup/restore, and reset study progress cleanly to practice all 197 questions again.
 - **Bookmarks ("Saved" Tab)**: Click **Save** (or press `S`) on any question to bookmark it for later review or launch **Drill Saved Questions**.
-- **Start Dashboard**: Circular Exam Readiness ring (`mastered / 197`), 4 KPI stat cards, mastery distribution bar, and 20-category progress breakdown.
-- **Serverless Local SQLite Database**: Progress, streaks, attempt history, and bookmarks persist automatically in `data/sachkunde.db` — zero database server required.
+- **Serverless Local SQLite Database**: Progress, streaks, attempt history, settings, and bookmarks persist automatically in `data/sachkunde.db` — zero database server required.
 - **Cropped Dog Illustrations**: All 7 picture questions (Category 1: Q6, Q16, Q26, Q46, Q56, Q65, Q75) are cleanly cropped into `static/images/q*.png` with lightbox zoom on click.
 
 ---
 
-## Keyboard Shortcuts (During Study)
+### Keyboard Shortcuts (During Study)
 
 | Key | Action |
 | :--- | :--- |
-| `A`–`D` or `1`–`4` | Toggle answer options |
+| `A`–`D` or `1`–`4` | Toggle displayed answer options |
 | `S` | Bookmark / unbookmark (Save) current question |
 | `Enter` | Submit answer, then press again for Next Question |
 | `Esc` | Close open modal or enlarged image lightbox |
 
 ---
 
-## Manual Command-Line Usage
+### Manual Command-Line Usage & Tests
 
 ```powershell
-# Run from the project directory
+# Run desktop app from the project directory
 .\.venv\Scripts\python.exe app.py
 
 # Optional flags
 .\.venv\Scripts\python.exe app.py --port 8080       # Use a custom port
 .\.venv\Scripts\python.exe app.py --no-browser      # Start server without opening browser
-```
 
----
-
-## Project Structure
-
-```text
-huefind/
-├── Start Sachkunde NRW.bat    # 1-click Windows launcher
-├── app.py                     # Flask entry point with smart port detection
-├── requirements.txt           # flask, pymupdf, pytest
-├── sachkunde/
-│   ├── __init__.py            # Flask app factory
-│   ├── db.py                  # Serverless SQLite schema, safe migrations, seeding
-│   ├── engine.py              # Multi-select grading, 2x mastery, bookmarks, smart selector
-│   ├── pdf_extractor.py       # PyMuPDF parser & borderless dog illustration cropper
-│   └── routes.py              # REST API endpoints & static image serving
-├── data/
-│   ├── questions.json         # Verified bilingual catalog of all 197 EN + DE questions
-│   └── sachkunde.db           # Auto-created local SQLite database (your progress)
-├── pdfs/                      # Local copies of the official EN, DE, and Answer Sheet PDFs
-├── scripts/
-│   ├── build_dataset.py       # Rebuilds data/questions.json & crops all 7 images from PDFs
-│   └── extract_images.py      # Re-crops only the 7 dog illustrations from a Questions PDF
-├── static/
-│   ├── css/styles.css         # Responsive offline-first styling
-│   ├── js/app.js              # Dashboard, Study Quiz, Failed, and Saved views
-│   └── images/q*.png          # 7 cropped dog-expression illustrations
-├── templates/
-│   └── index.html             # Single-page web app shell
-└── tests/
-    ├── test_data_integrity.py # Validates all 197 EN + DE questions, categories & 7 PNGs
-    ├── test_engine.py         # Unit tests for grading, 2x streaks, bookmarks & DB migration
-    └── test_api.py            # End-to-end Flask API tests on isolated temp SQLite DBs
-```
-
----
-
-## Rebuilding Data or Re-cropping Pictures
-
-All 197 bilingual questions and 7 pictures are already built. If you ever want to regenerate them from updated PDFs:
-
-```powershell
-# Rebuild bilingual data/questions.json and re-crop all 7 dog illustrations
-.\.venv\Scripts\python.exe scripts\build_dataset.py
-
-# Re-crop only the 7 illustrations from a Questions PDF
-.\.venv\Scripts\python.exe scripts\extract_images.py pdfs\Sachkundefragen-ab-2025-english.pdf
-```
-
-You can also click **Re-import PDF Pictures** at the bottom of the Dashboard to upload a Questions PDF directly from the browser.
-
----
-
-## Backing Up Your Progress
-
-All study streaks, mistake counts, attempt history, and saved bookmarks live inside a single file:
-
-```text
-data\sachkunde.db
-```
-
-Copy that file to back up or transfer your progress. You can also reset streaks anytime via **Reset Progress** at the bottom of the Dashboard (your saved bookmarks stay intact unless you check *"Also clear all saved bookmarks"*).
-
----
-
-## Running Automated Tests
-
-```powershell
+# Run automated test suite
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
 ---
 
-## License & Attribution
+### License & Attribution
 
 - **Software**: Released under the [MIT License](LICENSE).
-- **Exam Content**: The official NRW Sachkundenachweis (§ 11 LHundG NRW) question catalog (English & German), answer key, and dog-expression illustrations are published by the Tierärztekammer Nordrhein / Tierärztekammer Westfalen-Lippe for dog owner exam preparation and remain subject to their respective rights. The MIT License applies solely to the software code in this repository.
+- **Exam Content**: The official NRW Sachkundenachweis (§ 11 LHundG NRW) question catalog (German & English), answer key, and dog-expression illustrations are published by the Tierärztekammer Nordrhein / Tierärztekammer Westfalen-Lippe for dog owner exam preparation and remain subject to their respective rights. The MIT License applies solely to the software code in this repository.
