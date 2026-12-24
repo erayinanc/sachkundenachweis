@@ -858,7 +858,7 @@
         const drawer = $(btn.dataset.drawer);
         const willOpen = drawer.classList.contains("is-hidden");
         drawer.classList.toggle("is-hidden", !willOpen);
-        btn.textContent = willOpen ? "Hide Answers" : btn.dataset.closedLabel;
+        btn.textContent = willOpen ? tr("btn_hide_answers") : btn.dataset.closedLabel;
       });
     });
 
