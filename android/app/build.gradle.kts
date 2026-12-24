@@ -1,18 +1,43 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingProp(propKey: String, envKey: String): String? {
+    val fromEnv = System.getenv(envKey)?.takeIf { it.isNotBlank() }
+    if (fromEnv != null) return fromEnv
+    return keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+}
+
+val releaseStorePath = signingProp("storeFile", "UPLOAD_KEYSTORE_FILE")
+val releaseStorePassword = signingProp("storePassword", "UPLOAD_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingProp("keyAlias", "UPLOAD_KEY_ALIAS")
+val releaseKeyPassword = signingProp("keyPassword", "UPLOAD_KEY_PASSWORD")
+val hasReleaseSigning =
+    releaseStorePath != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 android {
     namespace = "de.sachkunde.nrw"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "de.sachkunde.nrw"
+        applicationId = "com.sachkundenachweis.ueben"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "1.0.0"
     }
 
     signingConfigs {
@@ -21,6 +46,14 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -32,6 +65,9 @@ android {
         }
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
