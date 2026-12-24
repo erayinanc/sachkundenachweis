@@ -64,7 +64,7 @@ jobs:
           retention-days: 90
 
       - name: Build signed Google Play App Bundle (.aab)
-        if: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' && secrets.UPLOAD_KEYSTORE_PASSWORD != '' && secrets.UPLOAD_KEY_ALIAS != '' && secrets.UPLOAD_KEY_PASSWORD != '' }}
+        id: build_aab
         working-directory: android
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
@@ -72,6 +72,11 @@ jobs:
           UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
           UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
+          if [ -z "$UPLOAD_KEYSTORE_BASE64" ] || [ -z "$UPLOAD_KEYSTORE_PASSWORD" ] || [ -z "$UPLOAD_KEY_ALIAS" ] || [ -z "$UPLOAD_KEY_PASSWORD" ]; then
+            echo "Upload signing secrets not configured; skipping Play Store .aab build."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > app/upload-keystore.p12
           export UPLOAD_KEYSTORE_FILE="upload-keystore.p12"
           gradle bundleRelease --no-daemon --stacktrace
@@ -79,9 +84,10 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab ../dist/sachkundenachweis-ueben-release.aab
           rm -f app/upload-keystore.p12
           ls -lh ../dist/sachkundenachweis-ueben-release.aab
+          echo "built=true" >> "$GITHUB_OUTPUT"
 
       - name: Upload Google Play AAB artifact
-        if: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' && secrets.UPLOAD_KEYSTORE_PASSWORD != '' && secrets.UPLOAD_KEY_ALIAS != '' && secrets.UPLOAD_KEY_PASSWORD != '' }}
+        if: steps.build_aab.outputs.built == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: sachkundenachweis-ueben-play-aab
