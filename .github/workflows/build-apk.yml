@@ -63,6 +63,31 @@ jobs:
           path: dist/sachkunde-nrw.apk
           retention-days: 90
 
+      - name: Build signed Google Play App Bundle (.aab)
+        if: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' && secrets.UPLOAD_KEYSTORE_PASSWORD != '' && secrets.UPLOAD_KEY_ALIAS != '' && secrets.UPLOAD_KEY_PASSWORD != '' }}
+        working-directory: android
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > app/upload-keystore.p12
+          export UPLOAD_KEYSTORE_FILE="upload-keystore.p12"
+          gradle bundleRelease --no-daemon --stacktrace
+          mkdir -p ../dist
+          cp app/build/outputs/bundle/release/app-release.aab ../dist/sachkundenachweis-ueben-release.aab
+          rm -f app/upload-keystore.p12
+          ls -lh ../dist/sachkundenachweis-ueben-release.aab
+
+      - name: Upload Google Play AAB artifact
+        if: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' && secrets.UPLOAD_KEYSTORE_PASSWORD != '' && secrets.UPLOAD_KEY_ALIAS != '' && secrets.UPLOAD_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sachkundenachweis-ueben-play-aab
+          path: dist/sachkundenachweis-ueben-release.aab
+          retention-days: 90
+
       - name: Create GitHub Release & Attach APK
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2

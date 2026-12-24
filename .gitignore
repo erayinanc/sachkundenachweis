@@ -9,4 +9,10 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+android/keystore.properties
+play-keystore/
+*.jks
+*.p12
+*.keystore
+!android/app/debug.keystore
 dist/
