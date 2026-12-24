@@ -694,12 +694,14 @@ def generate_mock_exam(
 
     sample_size = min(max(1, requested_count), len(rows))
     chosen_rows = chooser.sample(rows, sample_size) if rows else []
-    pass_threshold = max(1, int(round(sample_size * MOCK_EXAM_PASS_RATIO)))
+    pass_pct = int(settings["exam_pass_pct"])
+    pass_threshold = max(1, min(sample_size, int(sample_size * pass_pct / 100 + 0.5)))
 
     return {
         "total_questions": sample_size,
         "duration_seconds": duration_seconds,
         "pass_threshold": pass_threshold,
+        "pass_pct": pass_pct,
         "questions": [
             _row_to_question_dict(r, images_dir, include_answers=False)
             for r in chosen_rows
@@ -774,7 +776,8 @@ def grade_mock_exam(
 
     total = len(items)
     wrong_count = total - correct_count
-    pass_threshold = max(1, int(round(total * MOCK_EXAM_PASS_RATIO)))
+    pass_pct = int(get_settings(conn)["exam_pass_pct"])
+    pass_threshold = max(1, min(total, int(total * pass_pct / 100 + 0.5)))
     score_pct = round((correct_count / total) * 100, 1) if total else 0.0
     passed = correct_count >= pass_threshold
     safe_elapsed = max(0, int(elapsed_seconds))

@@ -163,7 +163,7 @@ def test_mock_exam_start_and_grade_api(client):
     start = client.get("/api/exam/start?count=30").get_json()
     assert start["total_questions"] == 30
     assert start["duration_seconds"] == 1200
-    assert start["pass_threshold"] == 24
+    assert start["pass_threshold"] == 20
     assert len(start["questions"]) == 30
     qids = [q["id"] for q in start["questions"]]
     assert len(set(qids)) == 30
@@ -236,6 +236,7 @@ def test_settings_dynamic_mastery_and_reset_options(client):
         "ui_language": "de",
         "exam_question_count": 30,
         "exam_duration_minutes": 20,
+        "exam_pass_pct": 67,
     }
 
     # Invalid settings are rejected with 400
@@ -244,6 +245,8 @@ def test_settings_dynamic_mastery_and_reset_options(client):
     assert client.post("/api/settings", json={"show_german": "yes"}).status_code == 400
     assert client.post("/api/settings", json={"shuffle_options": "yes"}).status_code == 400
     assert client.post("/api/settings", json={"ui_language": "fr"}).status_code == 400
+    assert client.post("/api/settings", json={"exam_pass_pct": 40}).status_code == 400
+    assert client.post("/api/settings", json={"exam_pass_pct": 101}).status_code == 400
 
     # Answer Q6 correctly twice -> mastered at default target=2
     for _ in range(2):
@@ -261,12 +264,14 @@ def test_settings_dynamic_mastery_and_reset_options(client):
             "ui_language": "en",
             "exam_question_count": 10,
             "exam_duration_minutes": 15,
+            "exam_pass_pct": 80,
         },
     ).get_json()
     assert updated["mastery_target"] == 3
     assert updated["show_german"] is False
     assert updated["shuffle_options"] is False
     assert updated["ui_language"] == "en"
+    assert updated["exam_pass_pct"] == 80
 
     dash = client.get("/api/dashboard").get_json()["overall"]
     assert dash["mastery_target"] == 3

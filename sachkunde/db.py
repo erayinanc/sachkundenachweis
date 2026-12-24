@@ -189,6 +189,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "ui_language": "de",
     "exam_question_count": 30,
     "exam_duration_minutes": 20,
+    "exam_pass_pct": 67,
 }
 
 
@@ -212,6 +213,7 @@ def get_settings(conn: sqlite3.Connection) -> dict[str, Any]:
     settings["ui_language"] = "en" if settings.get("ui_language") == "en" else "de"
     settings["exam_question_count"] = max(5, min(197, int(settings["exam_question_count"])))
     settings["exam_duration_minutes"] = max(5, min(120, int(settings["exam_duration_minutes"])))
+    settings["exam_pass_pct"] = max(50, min(100, int(settings["exam_pass_pct"])))
     return settings
 
 
@@ -255,6 +257,12 @@ def update_settings(conn: sqlite3.Connection, updates: dict[str, Any]) -> dict[s
         if isinstance(val, bool) or not isinstance(val, int) or not (5 <= val <= 120):
             raise ValueError("exam_duration_minutes must be an integer between 5 and 120.")
         to_save["exam_duration_minutes"] = val
+
+    if "exam_pass_pct" in updates:
+        val = updates["exam_pass_pct"]
+        if isinstance(val, bool) or not isinstance(val, int) or not (50 <= val <= 100):
+            raise ValueError("exam_pass_pct must be an integer between 50 and 100.")
+        to_save["exam_pass_pct"] = val
 
     if to_save:
         with conn:

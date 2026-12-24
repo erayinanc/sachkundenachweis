@@ -25,6 +25,7 @@
       ui_language: "de",
       exam_question_count: 30,
       exam_duration_minutes: 20,
+      exam_pass_pct: 67,
     },
   };
 
@@ -165,6 +166,10 @@
     const settingsBtn = $("btn-open-settings");
     if (settingsBtn) {
       settingsBtn.classList.toggle("is-active", viewName === "settings");
+    }
+    const infoBtn = $("btn-open-info");
+    if (infoBtn) {
+      infoBtn.classList.toggle("is-active", viewName === "info");
     }
 
     if (viewName === "dashboard") {
@@ -1500,8 +1505,10 @@
       });
     });
 
-    // Settings & Reset view
+    // Settings, Info & Reset views
     $("btn-lang-toggle").addEventListener("click", toggleLanguage);
+    $("btn-open-info").addEventListener("click", () => switchView("info"));
+    $("btn-info-back-dash").addEventListener("click", () => switchView("dashboard"));
     $("btn-open-settings").addEventListener("click", () => switchView("settings"));
     $("btn-settings-back-dash").addEventListener("click", () => switchView("dashboard"));
     $("setting-ui-language").addEventListener("change", (e) => {
@@ -1524,6 +1531,9 @@
     });
     $("setting-exam-duration").addEventListener("change", (e) => {
       saveSettingPatch({ exam_duration_minutes: Number(e.target.value) });
+    });
+    $("setting-exam-pass-pct").addEventListener("change", (e) => {
+      saveSettingPatch({ exam_pass_pct: Number(e.target.value) });
     });
     $("btn-backup-save-file").addEventListener("click", handleSaveBackupFile);
     $("btn-backup-load-file").addEventListener("click", () => {
@@ -1761,6 +1771,8 @@
     }
     if ($("setting-exam-count")) $("setting-exam-count").value = String(s.exam_question_count);
     if ($("setting-exam-duration")) $("setting-exam-duration").value = String(s.exam_duration_minutes);
+    const passPct = Number(s.exam_pass_pct) || 67;
+    if ($("setting-exam-pass-pct")) $("setting-exam-pass-pct").value = String(passPct);
 
     // Update dynamic Mock Exam labels
     const heroExamBtn = $("btn-start-exam-hero");
@@ -1772,9 +1784,15 @@
     }
     if ($("exam-rule-count")) $("exam-rule-count").textContent = String(s.exam_question_count);
     if ($("exam-rule-time")) $("exam-rule-time").textContent = `${s.exam_duration_minutes}:00`;
+    const passMark = Math.max(
+      1,
+      Math.min(s.exam_question_count, Math.floor((s.exam_question_count * passPct) / 100 + 0.5))
+    );
     if ($("exam-rule-pass")) {
-      const passMark = Math.max(1, Math.round(s.exam_question_count * 0.8));
       $("exam-rule-pass").textContent = `${passMark} / ${s.exam_question_count}`;
+    }
+    if ($("exam-rule-pass-lbl")) {
+      $("exam-rule-pass-lbl").textContent = tr("exam_rule_pass", { pct: passPct });
     }
   }
 

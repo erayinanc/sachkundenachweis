@@ -12,6 +12,7 @@
     ui_language: "de",
     exam_question_count: 30,
     exam_duration_minutes: 20,
+    exam_pass_pct: 67,
   };
   const WEIGHT_FAILED = 4;
   const WEIGHT_IN_PROGRESS = 2;
@@ -82,6 +83,9 @@
           if (Number.isInteger(parsed.exam_duration_minutes)) {
             out.exam_duration_minutes = Math.max(5, Math.min(120, parsed.exam_duration_minutes));
           }
+          if (Number.isInteger(parsed.exam_pass_pct)) {
+            out.exam_pass_pct = Math.max(50, Math.min(100, parsed.exam_pass_pct));
+          }
         }
       }
     } catch (_err) {
@@ -137,6 +141,13 @@
         throw new Error("exam_duration_minutes must be an integer between 5 and 120.");
       }
       current.exam_duration_minutes = val;
+    }
+    if ("exam_pass_pct" in updates) {
+      const val = updates.exam_pass_pct;
+      if (typeof val !== "number" || !Number.isInteger(val) || val < 50 || val > 100) {
+        throw new Error("exam_pass_pct must be an integer between 50 and 100.");
+      }
+      current.exam_pass_pct = val;
     }
     saveSettings(current);
     return current;
@@ -714,11 +725,13 @@
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
     const chosen = pool.slice(0, sampleSize);
-    const passThreshold = Math.max(1, Math.round(sampleSize * MOCK_EXAM_PASS_RATIO));
+    const passPct = settings.exam_pass_pct;
+    const passThreshold = Math.max(1, Math.min(sampleSize, Math.floor((sampleSize * passPct) / 100 + 0.5)));
     return {
       total_questions: sampleSize,
       duration_seconds: settings.exam_duration_minutes * 60,
       pass_threshold: passThreshold,
+      pass_pct: passPct,
       questions: chosen.map((q) => formatQuestion(q, false)),
     };
   }
@@ -769,7 +782,8 @@
     }
 
     const total = items.length;
-    const passThreshold = Math.max(1, Math.round(total * MOCK_EXAM_PASS_RATIO));
+    const passPct = loadSettings().exam_pass_pct;
+    const passThreshold = Math.max(1, Math.min(total, Math.floor((total * passPct) / 100 + 0.5)));
     const scorePct = total ? Math.round((correctCount / total) * 1000) / 10 : 0;
     const passed = correctCount >= passThreshold;
     const safeElapsed = Math.max(0, Number(elapsedSeconds) || 0);
