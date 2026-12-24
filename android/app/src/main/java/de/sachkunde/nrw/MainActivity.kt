@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -165,6 +166,7 @@ class MainActivity : AppCompatActivity() {
 
             addJavascriptInterface(ThemeBridge(), "AndroidTheme")
             addJavascriptInterface(BackupBridge(), "AndroidBackup")
+            webChromeClient = WebChromeClient()
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(

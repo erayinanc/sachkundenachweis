@@ -442,48 +442,49 @@
     const emptyCard = $("study-empty-state");
     const qCard = $("question-card");
 
+    const isDe = state.settings.ui_language === "de";
     updateNavBadges(data.failed_remaining, data.bookmarked_remaining);
 
     modePill.classList.remove("is-failed-mode", "is-saved-mode", "is-category-mode");
 
     if (state.studyMode === "category") {
-      modePill.textContent = `Topic ${data.category_num} · ${data.category_name}`;
+      modePill.textContent = `${isDe ? "Thema" : "Topic"} ${data.category_num} · ${catLabel(data.category_num, data.category_name)}`;
       modePill.classList.add("is-category-mode");
-      switchBtn.textContent = "Switch to Smart Study";
+      switchBtn.textContent = tr("mode_smart");
       switchBtn.classList.remove("is-hidden");
       $("study-remaining-text").textContent = data.all_mastered
-        ? "All questions in this topic mastered (Bonus review)"
-        : `${pluralize(data.pool_remaining, "unmastered question")} left in this topic`;
+        ? tr("study_cat_mastered")
+        : tr("study_remaining_cat", { count: data.pool_remaining });
     } else if (state.studyMode === "failed") {
-      modePill.textContent = "Failed Questions Drill";
+      modePill.textContent = tr("mode_failed");
       modePill.classList.add("is-failed-mode");
-      switchBtn.textContent = "Switch to Smart Study";
+      switchBtn.textContent = tr("mode_smart");
       switchBtn.classList.remove("is-hidden");
       $("study-remaining-text").textContent =
         data.failed_remaining > 0
-          ? `${pluralize(data.failed_remaining, "failed question")} left to clear (2× right)`
-          : "All failed questions cleared!";
+          ? tr("study_remaining_failed", { count: data.failed_remaining })
+          : tr("study_empty_failed_title");
     } else if (state.studyMode === "bookmarked") {
-      modePill.textContent = "Saved Questions Drill";
+      modePill.textContent = tr("mode_saved");
       modePill.classList.add("is-saved-mode");
-      switchBtn.textContent = "Switch to Smart Study";
+      switchBtn.textContent = tr("mode_smart");
       switchBtn.classList.remove("is-hidden");
       $("study-remaining-text").textContent =
         data.bookmarked_remaining > 0
-          ? `${pluralize(data.bookmarked_remaining, "saved question")} in drill pool`
-          : "No saved questions remaining";
+          ? tr("study_remaining_saved", { count: data.bookmarked_remaining })
+          : tr("study_empty_saved_title");
     } else {
-      modePill.textContent = data.all_mastered ? "Smart Study · Bonus Review" : "Smart Study";
+      modePill.textContent = data.all_mastered ? `${tr("mode_smart")} · Bonus` : tr("mode_smart");
       if (data.failed_remaining > 0) {
-        switchBtn.textContent = `Drill Failed Only (${data.failed_remaining})`;
+        switchBtn.textContent = tr("study_switch_to_failed", { count: data.failed_remaining });
         switchBtn.classList.remove("is-hidden");
       } else {
         switchBtn.classList.add("is-hidden");
       }
       $("study-remaining-text").textContent = data.all_mastered
-        ? "197 / 197 mastered!"
-        : `${pluralize(data.pool_remaining, "unmastered question")} left${
-            data.failed_remaining > 0 ? ` · ${data.failed_remaining} failed prioritized` : ""
+        ? tr("study_bonus_mode")
+        : `${tr("study_remaining_unmastered", { count: data.pool_remaining })}${
+            data.failed_remaining > 0 ? ` · ${data.failed_remaining} ${isDe ? "Fehler" : "failed"}` : ""
           }`;
     }
 
@@ -495,13 +496,13 @@
       qCard.classList.add("is-hidden");
       emptyCard.classList.remove("is-hidden");
       if (state.studyMode === "bookmarked") {
-        $("study-empty-title").textContent = "No saved questions to drill!";
-        $("study-empty-text").textContent =
-          "Bookmark questions using the Save button during study to practice them here.";
+        $("study-empty-title").textContent = tr("study_empty_saved_title");
+        $("study-empty-text").textContent = tr("study_empty_saved_text");
       } else {
-        $("study-empty-title").textContent = "All failed questions cleared!";
-        $("study-empty-text").textContent =
-          `You answered every previously failed question correctly ${formatMasteryPhrase(state.settings.mastery_target)}.`;
+        $("study-empty-title").textContent = tr("study_empty_failed_title");
+        $("study-empty-text").textContent = isDe
+          ? `Du hast jede zuvor falsch beantwortete Frage ${formatMasteryPhrase(state.settings.mastery_target)} richtig beantwortet.`
+          : `You answered every previously failed question correctly ${formatMasteryPhrase(state.settings.mastery_target)}.`;
       }
       return;
     }
@@ -520,7 +521,7 @@
     const label = $("btn-bookmark-label");
     btn.classList.toggle("is-bookmarked", Boolean(isBookmarked));
     btn.setAttribute("aria-pressed", String(Boolean(isBookmarked)));
-    label.textContent = isBookmarked ? "Saved" : "Save";
+    label.textContent = isBookmarked ? tr("btn_saved_state") : tr("btn_save");
   }
 
   function renderStreakDots(progress) {
@@ -1448,18 +1449,34 @@
 
   async function handleResetProgress() {
     const btn = $("btn-confirm-reset");
-    const clearBookmarks = Boolean($("chk-clear-bookmarks").checked);
+    const clearBookmarks = Boolean($("chk-clear-bookmarks")?.checked);
+    const clearExamHistory = $("chk-clear-exam-history")
+      ? Boolean($("chk-clear-exam-history").checked)
+      : true;
     btn.disabled = true;
     try {
       const data = await apiFetch("/api/progress/reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clear_bookmarks: clearBookmarks }),
+        body: JSON.stringify({
+          clear_bookmarks: clearBookmarks,
+          clear_exam_history: clearExamHistory,
+        }),
       });
       state.recentIds = [];
-      $("chk-clear-bookmarks").checked = false;
+      state.currentQuestion = null;
+      state.currentProgress = null;
+      examState.results = null;
+      if ($("chk-clear-bookmarks")) $("chk-clear-bookmarks").checked = false;
       closeModal("modal-reset");
       renderDashboard(data.dashboard);
+      if (state.view === "failed") loadFailedList();
+      if (state.view === "saved") loadSavedList();
+      const fb = $("settings-reset-feedback");
+      if (fb && state.view === "settings") {
+        fb.textContent = tr("reset_done");
+        fb.className = "settings-feedback is-ok";
+      }
     } catch (err) {
       alert(err.message);
     } finally {
@@ -1840,46 +1857,20 @@
   }
 
   async function handleSettingsReset() {
-    const clearBookmarks = Boolean($("setting-reset-bookmarks")?.checked);
-    const clearExamHistory = Boolean($("setting-reset-exam-history")?.checked);
-    const confirmed = window.confirm(
-      "Reset all study streaks, wrong counts, and attempt history so you can practice all 197 questions again?"
-    );
-    if (!confirmed) return;
-
-    const btn = $("btn-settings-reset");
-    const fb = $("settings-reset-feedback");
-    btn.disabled = true;
-    try {
-      const res = await apiFetch("/api/progress/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clear_bookmarks: clearBookmarks,
-          clear_exam_history: clearExamHistory,
-        }),
-      });
-      state.recentIds = [];
-      state.currentQuestion = null;
-      if (res.dashboard) renderDashboard(res.dashboard);
-      if (fb) {
-        fb.textContent = "Progress reset! All 197 questions are back in your active study pool.";
-        fb.className = "settings-feedback is-ok";
-      }
-    } catch (err) {
-      if (fb) {
-        fb.textContent = err.message;
-        fb.className = "settings-feedback is-err";
-      }
-    } finally {
-      btn.disabled = false;
+    if ($("chk-clear-bookmarks") && $("setting-reset-bookmarks")) {
+      $("chk-clear-bookmarks").checked = Boolean($("setting-reset-bookmarks").checked);
     }
+    if ($("chk-clear-exam-history") && $("setting-reset-exam-history")) {
+      $("chk-clear-exam-history").checked = Boolean($("setting-reset-exam-history").checked);
+    }
+    openModal("modal-reset");
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getPreferredTheme());
     bindEvents();
-    loadSettings();
-    loadDashboard();
+    loadSettings().then(() => {
+      loadDashboard();
+    });
   });
 })();

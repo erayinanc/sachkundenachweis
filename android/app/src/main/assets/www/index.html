@@ -221,14 +221,11 @@
       </div>
 
       <footer class="dashboard-footer">
-        <div class="footer-info">
-          100% offline on-device storage · 7/7 dog illustrations bundled
-        </div>
         <div class="footer-actions">
-          <button class="btn btn-ghost btn-sm" id="btn-open-backup" type="button">
+          <button class="btn btn-ghost btn-sm" id="btn-open-backup" data-i18n="footer_backup" type="button">
             Backup / Restore
           </button>
-          <button class="btn btn-ghost-danger btn-sm" id="btn-open-reset" type="button">
+          <button class="btn btn-ghost-danger btn-sm" id="btn-open-reset" data-i18n="footer_reset" type="button">
             Reset Progress
           </button>
         </div>
@@ -239,34 +236,32 @@
     <section id="view-study" class="view" aria-label="Study Quiz">
       <div class="study-toolbar">
         <div class="study-mode-group">
-          <span class="mode-pill" id="study-mode-pill">Smart Study</span>
-          <span class="study-remaining" id="study-remaining-text">Loading…</span>
+          <span class="mode-pill" id="study-mode-pill" data-i18n="mode_smart">Smart Study</span>
+          <span class="study-remaining" id="study-remaining-text" data-i18n="study_loading">Loading…</span>
         </div>
         <div class="study-toolbar-actions">
-          <button class="btn btn-secondary btn-sm is-hidden" id="btn-switch-mode" type="button">
+          <button class="btn btn-secondary btn-sm is-hidden" id="btn-switch-mode" data-i18n="mode_failed" type="button">
             Drill Failed Questions
           </button>
-          <button class="btn btn-ghost btn-sm" id="btn-study-back-dash" type="button">
-            Dashboard
+          <button class="btn btn-ghost btn-sm" id="btn-study-back-dash" data-i18n="btn_home" type="button">
+            Home
           </button>
         </div>
       </div>
 
       <div id="bonus-review-banner" class="alert-banner alert-teal is-hidden">
-        <div class="alert-banner-body">
-          <strong>Exam Ready!</strong> You have mastered all 197 questions (2/2). You are now in Bonus Review mode.
+        <div class="alert-banner-body" data-i18n="study_bonus_banner">
+          Exam Ready! You have mastered all 197 questions. You are now in Bonus Review mode.
         </div>
       </div>
 
       <div id="study-empty-state" class="card empty-state is-hidden">
         <div class="empty-icon">✓</div>
-        <h2 id="study-empty-title">All failed questions cleared!</h2>
-        <p id="study-empty-text">
-          You answered every previously failed question correctly twice in a row.
-        </p>
+        <h2 id="study-empty-title" data-i18n="study_empty_failed_title">All failed questions cleared!</h2>
+        <p id="study-empty-text"></p>
         <div class="empty-actions">
-          <button class="btn btn-primary" id="btn-empty-smart" type="button">Continue Smart Study</button>
-          <button class="btn btn-secondary" id="btn-empty-dash" type="button">Back to Dashboard</button>
+          <button class="btn btn-primary" id="btn-empty-smart" data-i18n="btn_continue_smart_study" type="button">Continue Smart Study</button>
+          <button class="btn btn-secondary" id="btn-empty-dash" data-i18n="btn_back_to_dash" type="button">Back to Dashboard</button>
         </div>
       </div>
 
@@ -322,33 +317,31 @@
     <section id="view-failed" class="view" aria-label="Failed Questions">
       <div class="failed-header">
         <div>
-          <h1 class="page-title">Failed Questions</h1>
-          <p class="muted-text">
-            Review missed questions, check the exact correct answers, and drill them until you pass each twice in a row.
+          <h1 class="page-title" data-i18n="failed_title">Failed Questions</h1>
+          <p class="muted-text" data-i18n="failed_subtitle">
+            Review missed questions, check the exact correct answers, and drill them until mastered.
           </p>
         </div>
         <button class="btn btn-primary is-hidden" id="btn-drill-failed" type="button">
-          Drill Failed Questions (<span id="btn-drill-failed-count">0</span>)
+          <span data-i18n="mode_failed">Drill Failed Questions</span> (<span id="btn-drill-failed-count">0</span>)
         </button>
       </div>
 
       <div class="filter-bar">
         <button class="filter-pill is-active" id="filter-active" data-scope="active" type="button">
-          Needs Retry (<span id="count-scope-active">0</span>)
+          <span data-i18n="filter_needs_retry">Needs Retry</span> (<span id="count-scope-active">0</span>)
         </button>
         <button class="filter-pill" id="filter-all" data-scope="all" type="button">
-          All Previously Missed (<span id="count-scope-all">0</span>)
+          <span data-i18n="filter_all_missed">All Previously Missed</span> (<span id="count-scope-all">0</span>)
         </button>
       </div>
 
       <div id="failed-empty" class="card empty-state is-hidden">
         <div class="empty-icon">✓</div>
-        <h2 id="failed-empty-title">No failed questions to retry!</h2>
-        <p id="failed-empty-desc">
-          Any question you miss during Smart Study will automatically appear here with your miss count until you get it right twice in a row.
-        </p>
+        <h2 id="failed-empty-title" data-i18n="failed_empty_title">No failed questions to retry!</h2>
+        <p id="failed-empty-desc"></p>
         <div class="empty-actions">
-          <button class="btn btn-primary" id="btn-failed-to-smart" type="button">Go to Smart Study</button>
+          <button class="btn btn-primary" id="btn-failed-to-smart" data-i18n="btn_go_smart" type="button">Go to Smart Study</button>
         </div>
       </div>
 
@@ -359,24 +352,24 @@
     <section id="view-saved" class="view" aria-label="Saved Questions">
       <div class="failed-header">
         <div>
-          <h1 class="page-title">Saved Questions</h1>
-          <p class="muted-text">
-            Questions you bookmarked to check later — inspect English & German wording or drill only your saved list.
+          <h1 class="page-title" data-i18n="saved_title">Saved Questions</h1>
+          <p class="muted-text" data-i18n="saved_subtitle">
+            Questions you bookmarked to check later — inspect both languages or drill only your saved list.
           </p>
         </div>
         <button class="btn btn-primary is-hidden" id="btn-drill-saved" type="button">
-          Drill Saved Questions (<span id="btn-drill-saved-count">0</span>)
+          <span data-i18n="mode_saved">Drill Saved Questions</span> (<span id="btn-drill-saved-count">0</span>)
         </button>
       </div>
 
       <div id="saved-empty" class="card empty-state is-hidden">
         <div class="empty-icon empty-icon-amber">★</div>
-        <h2>No saved questions yet</h2>
-        <p>
-          Tap the <strong>Save</strong> button on any question while studying to bookmark it here for later review.
+        <h2 data-i18n="saved_empty_title">No saved questions yet</h2>
+        <p data-i18n="saved_empty_desc">
+          Tap the Save button on any question while studying to bookmark it here for later review.
         </p>
         <div class="empty-actions">
-          <button class="btn btn-primary" id="btn-saved-to-smart" type="button">Go to Smart Study</button>
+          <button class="btn btn-primary" id="btn-saved-to-smart" data-i18n="btn_go_smart" type="button">Go to Smart Study</button>
         </div>
       </div>
 
@@ -392,32 +385,32 @@
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
         </div>
-        <h1 class="page-title">NRW Mock Exam</h1>
-        <p class="muted-text" style="max-width: 520px; margin: 0 auto;">
-          Simulate the real Sachkundenachweis exam with random questions and a 20-minute countdown timer. Graded together at the end without altering your Smart Study streaks.
+        <h1 class="page-title" data-i18n="exam_title">NRW Mock Exam</h1>
+        <p class="muted-text" data-i18n="exam_subtitle" style="max-width: 520px; margin: 0 auto;">
+          Simulate the real Sachkundenachweis exam with random questions and a strict countdown timer. Answers are graded together at the end and won't overwrite your Smart Study streaks.
         </p>
         <div class="exam-rules-grid">
           <div class="exam-rule-box">
             <div class="exam-rule-val" id="exam-rule-count">30</div>
-            <div class="exam-rule-lbl">Random Questions</div>
+            <div class="exam-rule-lbl" data-i18n="exam_rule_questions">Random Questions</div>
           </div>
           <div class="exam-rule-box">
             <div class="exam-rule-val" id="exam-rule-time">20:00</div>
-            <div class="exam-rule-lbl">Time Limit</div>
+            <div class="exam-rule-lbl" data-i18n="exam_rule_time">Time Limit</div>
           </div>
           <div class="exam-rule-box">
             <div class="exam-rule-val" id="exam-rule-pass">24 / 30</div>
-            <div class="exam-rule-lbl">Pass Mark (80%)</div>
+            <div class="exam-rule-lbl" data-i18n="exam_rule_pass">Pass Mark (80%)</div>
           </div>
         </div>
-        <button class="btn btn-primary btn-lg" id="btn-exam-begin" type="button" style="width: 100%; max-width: 300px;">
+        <button class="btn btn-primary btn-lg" id="btn-exam-begin" data-i18n="btn_exam_begin" type="button" style="width: 100%; max-width: 300px;">
           Start Mock Exam
         </button>
       </div>
 
       <div id="exam-history-card" class="card is-hidden">
         <div class="card-header-row">
-          <h2 class="section-title">Mock Exam History</h2>
+          <h2 class="section-title" data-i18n="exam_history_title">Mock Exam History</h2>
           <span class="muted-text" id="exam-history-summary"></span>
         </div>
         <div id="exam-history-list" class="exam-history-list"></div>
@@ -429,7 +422,7 @@
             <span class="exam-timer-pill" id="exam-timer">⏱ 20:00</span>
             <span class="study-remaining" id="exam-progress-text">Q 1/30 · 0 answered</span>
           </div>
-          <button class="btn btn-danger-soft btn-sm" id="btn-exam-finish" type="button">
+          <button class="btn btn-danger-soft btn-sm" id="btn-exam-finish" data-i18n="btn_exam_finish" type="button">
             Finish &amp; Grade
           </button>
         </div>
@@ -447,7 +440,7 @@
 
           <h2 class="q-text" id="exam-q-text"></h2>
           <p class="q-text-de is-hidden" id="exam-q-text-de"></p>
-          <p class="q-hint">Select all correct answers — one, several, or all options may be correct.</p>
+          <p class="q-hint" data-i18n="q_hint">Select all correct answers — one, several, or all options may be correct.</p>
 
           <div id="exam-img-wrap" class="q-image-wrap is-hidden">
             <img id="exam-img" class="q-image" alt="Dog expressive behaviour illustration" />
@@ -456,8 +449,8 @@
           <div id="exam-options" class="options-list" role="group" aria-label="Mock exam choices"></div>
 
           <div class="exam-nav-footer">
-            <button class="btn btn-secondary" id="btn-exam-prev" type="button">← Previous</button>
-            <button class="btn btn-primary" id="btn-exam-next" type="button">Next →</button>
+            <button class="btn btn-secondary" id="btn-exam-prev" data-i18n="btn_exam_prev" type="button">← Previous</button>
+            <button class="btn btn-primary" id="btn-exam-next" data-i18n="btn_exam_next" type="button">Next →</button>
           </div>
         </article>
       </div>
@@ -470,17 +463,17 @@
             <p class="exam-result-meta" id="exam-result-meta">Completed in 11:42 · Pass mark: 24/30</p>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary" id="btn-exam-retry" type="button">New Mock Exam</button>
-            <button class="btn btn-secondary" id="btn-exam-to-dash" type="button">Dashboard</button>
+            <button class="btn btn-primary" id="btn-exam-retry" data-i18n="btn_exam_retry" type="button">New Mock Exam</button>
+            <button class="btn btn-secondary" id="btn-exam-to-dash" data-i18n="btn_home" type="button">Home</button>
           </div>
         </div>
 
         <div class="filter-bar">
           <button class="filter-pill is-active" data-exam-filter="all" type="button">
-            All Questions (<span id="exam-filter-all-count">30</span>)
+            <span data-i18n="exam_filter_all">All Questions</span> (<span id="exam-filter-all-count">30</span>)
           </button>
           <button class="filter-pill" data-exam-filter="wrong" type="button">
-            Wrong / Unanswered (<span id="exam-filter-wrong-count">0</span>)
+            <span data-i18n="exam_filter_wrong">Wrong / Unanswered</span> (<span id="exam-filter-wrong-count">0</span>)
           </button>
         </div>
 
@@ -679,18 +672,26 @@
   <div id="modal-backup" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-backup-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="modal-backup-title">Backup &amp; Restore Progress</h2>
+        <h2 id="modal-backup-title" data-i18n="modal_backup_title">Backup &amp; Restore Progress</h2>
         <button class="modal-close" data-close-modal="modal-backup" type="button" aria-label="Close">&times;</button>
       </div>
-      <p class="modal-desc">
-        Copy the JSON below to back up your streaks and bookmarks, or paste a saved backup and tap <strong>Restore</strong>.
+      <p class="modal-desc" data-i18n="modal_backup_desc">
+        Save or load a .json backup file on your device, or copy/paste the JSON text below.
       </p>
+      <div class="settings-actions-row" style="margin-bottom: 0.8rem;">
+        <button class="btn btn-primary btn-sm" id="btn-modal-save-file" data-i18n="btn_save_backup_file" type="button">
+          Save Backup (.json)
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-modal-load-file" data-i18n="btn_load_backup_file" type="button">
+          Load Backup (.json)
+        </button>
+      </div>
       <textarea id="backup-json-box" class="backup-textarea" spellcheck="false"></textarea>
       <div id="backup-status" class="upload-status is-hidden"></div>
       <div class="modal-actions">
-        <button class="btn btn-secondary btn-sm" id="btn-copy-backup" type="button">Copy JSON</button>
-        <button class="btn btn-primary btn-sm" id="btn-restore-backup" type="button">Restore</button>
-        <button class="btn btn-ghost btn-sm" data-close-modal="modal-backup" type="button">Close</button>
+        <button class="btn btn-secondary btn-sm" id="btn-copy-backup" data-i18n="btn_copy_json" type="button">Copy JSON</button>
+        <button class="btn btn-primary btn-sm" id="btn-restore-backup" data-i18n="btn_restore" type="button">Restore</button>
+        <button class="btn btn-ghost btn-sm" data-close-modal="modal-backup" data-i18n="btn_close" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -699,19 +700,23 @@
   <div id="modal-reset" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="modal-reset-title">Reset All Study Progress?</h2>
+        <h2 id="modal-reset-title" data-i18n="modal_reset_title">Reset All Study Progress?</h2>
         <button class="modal-close" data-close-modal="modal-reset" type="button" aria-label="Close">&times;</button>
       </div>
-      <p class="modal-desc">
-        This clears all mastery streaks and wrong counts on this device. Your saved bookmarks remain intact unless checked below.
+      <p class="modal-desc" data-i18n="modal_reset_desc">
+        This clears all mastery streaks, wrong counts, and attempt history so all 197 questions return to your active study pool.
       </p>
       <label class="checkbox-inline">
+        <input type="checkbox" id="chk-clear-exam-history" checked />
+        <span data-i18n="chk_reset_exam_history">Also clear Mock Exam score history</span>
+      </label>
+      <label class="checkbox-inline">
         <input type="checkbox" id="chk-clear-bookmarks" />
-        <span>Also clear all saved bookmarks</span>
+        <span data-i18n="chk_reset_bookmarks">Also clear all Saved bookmarks</span>
       </label>
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close-modal="modal-reset" type="button">Cancel</button>
-        <button class="btn btn-danger" id="btn-confirm-reset" type="button">Yes, Reset Progress</button>
+        <button class="btn btn-ghost" data-close-modal="modal-reset" data-i18n="btn_cancel" type="button">Cancel</button>
+        <button class="btn btn-danger" id="btn-confirm-reset" data-i18n="btn_confirm_reset" type="button">Yes, Reset Progress</button>
       </div>
     </div>
   </div>
