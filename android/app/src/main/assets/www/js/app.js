@@ -371,8 +371,8 @@
       metaEl.classList.remove("is-hidden");
       metaEl.textContent =
         data.count === 0
-          ? `No questions matching "${data.query}".`
-          : `Found ${pluralize(data.count, "question")} matching "${data.query}"`;
+          ? tr("search_no_matches", { query: data.query })
+          : tr("search_matches", { count: data.count });
 
       listEl.innerHTML = data.items
         .map((item) => buildReviewCardHtml(item, "search"))
@@ -380,7 +380,7 @@
       wireReviewCardActions(listEl, (btn, res) => {
         btn.classList.toggle("is-bookmarked", res.is_bookmarked);
         btn.setAttribute("aria-pressed", String(res.is_bookmarked));
-        btn.querySelector("span").textContent = res.is_bookmarked ? "Saved" : "Save";
+        btn.querySelector("span").textContent = res.is_bookmarked ? tr("btn_saved_state") : tr("btn_save");
       });
     } catch (err) {
       console.error("Search failed:", err);
@@ -423,47 +423,48 @@
     const emptyCard = $("study-empty-state");
     const qCard = $("question-card");
 
+    const isDe = state.settings.ui_language === "de";
     updateNavBadges(data.failed_remaining, data.bookmarked_remaining);
     modePill.classList.remove("is-failed-mode", "is-saved-mode", "is-category-mode");
 
     if (state.studyMode === "category") {
-      modePill.textContent = `Topic ${data.category_num} · ${data.category_name}`;
+      modePill.textContent = `${isDe ? "Thema" : "Topic"} ${data.category_num} · ${catLabel(data.category_num, data.category_name)}`;
       modePill.classList.add("is-category-mode");
-      switchBtn.textContent = "Smart Study";
+      switchBtn.textContent = tr("mode_smart");
       switchBtn.classList.remove("is-hidden");
       $("study-remaining-text").textContent = data.all_mastered
-        ? "Topic mastered! (Bonus review)"
-        : `${pluralize(data.pool_remaining, "unmastered")} left in topic`;
+        ? tr("study_cat_mastered")
+        : tr("study_remaining_cat", { count: data.pool_remaining });
     } else if (state.studyMode === "failed") {
-      modePill.textContent = "Failed Questions Drill";
+      modePill.textContent = tr("mode_failed");
       modePill.classList.add("is-failed-mode");
-      switchBtn.textContent = "Smart Study";
+      switchBtn.textContent = tr("mode_smart");
       switchBtn.classList.remove("is-hidden");
       $("study-remaining-text").textContent =
         data.failed_remaining > 0
-          ? `${pluralize(data.failed_remaining, "failed question")} left (2× right)`
-          : "All failed questions cleared!";
+          ? tr("study_remaining_failed", { count: data.failed_remaining })
+          : tr("study_empty_failed_title");
     } else if (state.studyMode === "bookmarked") {
-      modePill.textContent = "Saved Questions Drill";
+      modePill.textContent = tr("mode_saved");
       modePill.classList.add("is-saved-mode");
-      switchBtn.textContent = "Smart Study";
+      switchBtn.textContent = tr("mode_smart");
       switchBtn.classList.remove("is-hidden");
       $("study-remaining-text").textContent =
         data.bookmarked_remaining > 0
-          ? `${pluralize(data.bookmarked_remaining, "saved question")} in pool`
-          : "No saved questions remaining";
+          ? tr("study_remaining_saved", { count: data.bookmarked_remaining })
+          : tr("study_empty_saved_title");
     } else {
-      modePill.textContent = data.all_mastered ? "Smart Study · Bonus" : "Smart Study";
+      modePill.textContent = data.all_mastered ? `${tr("mode_smart")} · Bonus` : tr("mode_smart");
       if (data.failed_remaining > 0) {
-        switchBtn.textContent = `Drill Failed (${data.failed_remaining})`;
+        switchBtn.textContent = tr("study_switch_to_failed", { count: data.failed_remaining });
         switchBtn.classList.remove("is-hidden");
       } else {
         switchBtn.classList.add("is-hidden");
       }
       $("study-remaining-text").textContent = data.all_mastered
-        ? "197 / 197 mastered!"
-        : `${pluralize(data.pool_remaining, "unmastered")} left${
-            data.failed_remaining > 0 ? ` · ${data.failed_remaining} failed` : ""
+        ? tr("study_bonus_mode")
+        : `${tr("study_remaining_unmastered", { count: data.pool_remaining })}${
+            data.failed_remaining > 0 ? ` · ${data.failed_remaining} ${isDe ? "Fehler" : "failed"}` : ""
           }`;
     }
 
@@ -475,13 +476,13 @@
       qCard.classList.add("is-hidden");
       emptyCard.classList.remove("is-hidden");
       if (state.studyMode === "bookmarked") {
-        $("study-empty-title").textContent = "No saved questions to drill!";
-        $("study-empty-text").textContent =
-          "Bookmark questions using the Save button during study to practice them here.";
+        $("study-empty-title").textContent = tr("study_empty_saved_title");
+        $("study-empty-text").textContent = tr("study_empty_saved_text");
       } else {
-        $("study-empty-title").textContent = "All failed questions cleared!";
-        $("study-empty-text").textContent =
-          `You answered every previously failed question correctly ${formatMasteryPhrase(state.settings.mastery_target)}.`;
+        $("study-empty-title").textContent = tr("study_empty_failed_title");
+        $("study-empty-text").textContent = isDe
+          ? `Du hast jede zuvor falsch beantwortete Frage ${formatMasteryPhrase(state.settings.mastery_target)} richtig beantwortet.`
+          : `You answered every previously failed question correctly ${formatMasteryPhrase(state.settings.mastery_target)}.`;
       }
       return;
     }
@@ -497,7 +498,7 @@
     const btn = $("btn-bookmark-question");
     btn.classList.toggle("is-bookmarked", Boolean(isBookmarked));
     btn.setAttribute("aria-pressed", String(Boolean(isBookmarked)));
-    $("btn-bookmark-label").textContent = isBookmarked ? "Saved" : "Save";
+    $("btn-bookmark-label").textContent = isBookmarked ? tr("btn_saved_state") : tr("btn_save");
   }
 
   function renderStreakDots(progress) {
@@ -515,24 +516,30 @@
     const banner = $("q-history-banner");
     banner.className = "history-banner";
 
+    const isDe = state.settings.ui_language === "de";
     const target = progress.mastery_target || state.settings.mastery_target || 2;
     if (progress.total_wrong > 0 && progress.needs_remediation) {
       banner.classList.add("is-failed");
       const needed = Math.max(target - progress.consecutive_correct, 1);
-      banner.innerHTML =
-        `<span>⚠</span><span>You got this question wrong <strong>${pluralize(progress.total_wrong, "time")}</strong> before · Streak: <strong>${progress.consecutive_correct}/${target}</strong> (${needed} more right in a row to clear).</span>`;
+      banner.innerHTML = isDe
+        ? `<span>⚠</span><span>Zuvor <strong>${progress.total_wrong}× falsch</strong> beantwortet · Serie: <strong>${progress.consecutive_correct}/${target}</strong> (noch ${needed}× in Folge richtig).</span>`
+        : `<span>⚠</span><span>You got this question wrong <strong>${pluralize(progress.total_wrong, "time")}</strong> before · Streak: <strong>${progress.consecutive_correct}/${target}</strong> (${needed} more right in a row to clear).</span>`;
     } else if (progress.total_wrong > 0 && progress.is_mastered) {
       banner.classList.add("is-warn-mastered");
-      banner.innerHTML =
-        `<span>★</span><span>Mastered (${target}/${target}) · Previously missed <strong>${pluralize(progress.total_wrong, "time")}</strong>.</span>`;
+      banner.innerHTML = isDe
+        ? `<span>★</span><span>Gemeistert (${target}/${target}) · Zuvor <strong>${progress.total_wrong}× falsch</strong>.</span>`
+        : `<span>★</span><span>Mastered (${target}/${target}) · Previously missed <strong>${pluralize(progress.total_wrong, "time")}</strong>.</span>`;
     } else if (progress.consecutive_correct > 0 && !progress.is_mastered) {
       banner.classList.add("is-progress");
       const needed = Math.max(target - progress.consecutive_correct, 1);
-      banner.innerHTML =
-        `<span>✓</span><span>Current streak: <strong>${progress.consecutive_correct}/${target}</strong> — get it right ${pluralize(needed, "more time")} in a row to master!</span>`;
+      banner.innerHTML = isDe
+        ? `<span>✓</span><span>Aktuelle Serie: <strong>${progress.consecutive_correct}/${target}</strong> — noch ${needed}× richtig zum Meistern!</span>`
+        : `<span>✓</span><span>Current streak: <strong>${progress.consecutive_correct}/${target}</strong> — get it right ${pluralize(needed, "more time")} in a row to master!</span>`;
     } else if (progress.is_mastered) {
       banner.classList.add("is-mastered");
-      banner.innerHTML = `<span>✓</span><span>Mastered (${target}/${target}) · Bonus review.</span>`;
+      banner.innerHTML = isDe
+        ? `<span>✓</span><span>Gemeistert (${target}/${target}) · Bonus-Wiederholung.</span>`
+        : `<span>✓</span><span>Mastered (${target}/${target}) · Bonus review.</span>`;
     } else {
       banner.classList.add("is-hidden");
     }
@@ -678,13 +685,13 @@
 
       if (isCorrectOpt && isSelectedOpt) {
         btn.classList.add("state-correct-selected");
-        tagText = "✓ Correct";
+        tagText = tr("opt_tag_correct");
       } else if (isCorrectOpt && !isSelectedOpt) {
         btn.classList.add("state-correct-missed");
-        tagText = "✓ Missed";
+        tagText = tr("opt_tag_missed");
       } else if (!isCorrectOpt && isSelectedOpt) {
         btn.classList.add("state-wrong-selected");
-        tagText = "✕ Wrong";
+        tagText = tr("opt_tag_wrong");
       } else {
         btn.classList.add("state-neutral");
       }
@@ -704,26 +711,41 @@
     const fb = $("q-feedback");
     fb.className = `feedback-box ${result.is_correct ? "is-correct" : "is-wrong"}`;
 
+    const isDe = state.settings.ui_language === "de";
     const target = result.progress.mastery_target || state.settings.mastery_target || 2;
     const streak = result.progress.consecutive_correct;
     const needed = Math.max(target - streak, 1);
     const masteryPhrase = formatMasteryPhrase(target);
 
     if (result.is_correct) {
-      let title = "✓ Correct!";
+      let title = tr("fb_correct_title");
       let detail = "";
       if (result.cleared_from_failed) {
-        title = `✓ Correct — Cleared & Mastered (${target}/${target})!`;
-        detail = `Great recovery! You nailed this previously missed question ${masteryPhrase}.`;
+        title = isDe
+          ? `✓ Richtig — Aus Fehlerfragen gelöscht & gemeistert (${target}/${target})!`
+          : `✓ Correct — Cleared & Mastered (${target}/${target})!`;
+        detail = isDe
+          ? `Super! Du hast diese zuvor falsche Frage ${masteryPhrase} richtig beantwortet.`
+          : `Great recovery! You nailed this previously missed question ${masteryPhrase}.`;
       } else if (result.newly_mastered) {
-        title = `✓ Correct — Mastered (${target}/${target})!`;
-        detail = `You have answered this question correctly ${masteryPhrase}.`;
+        title = isDe
+          ? `✓ Richtig — Gemeistert (${target}/${target})!`
+          : `✓ Correct — Mastered (${target}/${target})!`;
+        detail = isDe
+          ? `Du hast diese Frage ${masteryPhrase} richtig beantwortet.`
+          : `You have answered this question correctly ${masteryPhrase}.`;
       } else if (result.progress.needs_remediation) {
-        detail = `Streak is now ${streak}/${target} — answer it right ${pluralize(needed, "more time")} in a row to clear it from Failed.`;
+        detail = isDe
+          ? `Serie: ${streak}/${target} — noch ${needed}× richtig, um sie aus den Fehlerfragen zu entfernen.`
+          : `Streak is now ${streak}/${target} — answer it right ${pluralize(needed, "more time")} in a row to clear it from Failed.`;
       } else if (result.progress.is_mastered) {
-        detail = `Bonus review correct — still mastered (${target}/${target}).`;
+        detail = isDe
+          ? `Bonus-Wiederholung richtig — weiterhin gemeistert (${target}/${target}).`
+          : `Bonus review correct — still mastered (${target}/${target}).`;
       } else {
-        detail = `Streak is now ${streak}/${target} — get it right ${pluralize(needed, "more time")} in a row to master this question.`;
+        detail = isDe
+          ? `Serie: ${streak}/${target} — noch ${needed}× in Folge richtig zum Meistern.`
+          : `Streak is now ${streak}/${target} — get it right ${pluralize(needed, "more time")} in a row to master this question.`;
       }
       fb.innerHTML = `<div class="feedback-title">${title}</div><div class="feedback-detail">${detail}</div>`;
     } else {
@@ -732,9 +754,17 @@
         state.currentOptionOrder
       );
       const answerStr = displayCorrect.join(", ");
-      const missStr = pluralize(result.progress.total_wrong, "time");
-      fb.innerHTML = `
-        <div class="feedback-title">✕ Not quite — Streak reset to 0/${target}</div>
+      const missStr = isDe ? `${result.progress.total_wrong}×` : pluralize(result.progress.total_wrong, "time");
+      fb.innerHTML = isDe
+        ? `
+        <div class="feedback-title">${tr("fb_wrong_title", { target })}</div>
+        <div class="feedback-detail">
+          <strong>Richtige Antwort${displayCorrect.length > 1 ? "en" : ""}: ${escapeHtml(answerStr)}</strong><br/>
+          Du hast diese Frage <strong>${missStr}</strong> falsch beantwortet. Sie kommt beim Lernen wieder, bis du sie ${masteryPhrase} richtig hast.
+        </div>
+      `
+        : `
+        <div class="feedback-title">${tr("fb_wrong_title", { target })}</div>
         <div class="feedback-detail">
           <strong>Correct answer${displayCorrect.length > 1 ? "s" : ""}: ${escapeHtml(answerStr)}</strong><br/>
           You have missed this question <strong>${missStr}</strong>. It will return during study until you answer it right ${masteryPhrase}.
@@ -860,17 +890,20 @@
     const emptyEl = $("failed-empty");
     const listEl = $("failed-list");
 
+    const isDe = state.settings.ui_language === "de";
     if (data.items.length === 0) {
       listEl.innerHTML = "";
       emptyEl.classList.remove("is-hidden");
       if (state.failedScope === "active" && data.all_count > 0) {
-        $("failed-empty-title").textContent = "All failed questions are cleared!";
-        $("failed-empty-desc").textContent =
-          `Switch to "All Previously Missed" (${data.all_count}) to review your history.`;
+        $("failed-empty-title").textContent = tr("study_empty_failed_title");
+        $("failed-empty-desc").textContent = isDe
+          ? `Wechsle zu „Alle jemals falschen“ (${data.all_count}), um deinen Verlauf anzusehen.`
+          : `Switch to "All Previously Missed" (${data.all_count}) to review your history.`;
       } else {
-        $("failed-empty-title").textContent = "No failed questions yet!";
-        $("failed-empty-desc").textContent =
-          `Any question you miss during Study will appear here with your miss count until you get it right ${formatMasteryPhrase(state.settings.mastery_target)}.`;
+        $("failed-empty-title").textContent = tr("failed_empty_title");
+        $("failed-empty-desc").textContent = isDe
+          ? `Jede falsch beantwortete Frage erscheint hier mit Fehlerzähler, bis du sie ${formatMasteryPhrase(state.settings.mastery_target)} richtig beantwortest.`
+          : `Any question you miss during Study will appear here with your miss count until you get it right ${formatMasteryPhrase(state.settings.mastery_target)}.`;
       }
       return;
     }
@@ -880,7 +913,7 @@
     wireReviewCardActions(listEl, (btn, res) => {
       btn.classList.toggle("is-bookmarked", res.is_bookmarked);
       btn.setAttribute("aria-pressed", String(res.is_bookmarked));
-      btn.querySelector("span").textContent = res.is_bookmarked ? "Saved" : "Save";
+      btn.querySelector("span").textContent = res.is_bookmarked ? tr("btn_saved_state") : tr("btn_save");
     });
   }
 
@@ -943,15 +976,20 @@
         return;
       }
       card.classList.remove("is-hidden");
-      $("exam-history-summary").textContent =
-        `${data.passed_count}/${data.total_exams} passed · Best: ${data.best_score_pct}%`;
+      $("exam-history-summary").textContent = tr("exam_history_summary", {
+        total: data.total_exams,
+        passed: data.passed_count,
+        best: data.best_score_pct,
+      });
       $("exam-history-list").innerHTML = data.items
         .map((h) => {
           const badge = h.passed
-            ? `<span class="badge-pass">PASSED</span>`
-            : `<span class="badge-miss">NOT PASSED</span>`;
+            ? `<span class="badge-pass">${tr("exam_passed")}</span>`
+            : `<span class="badge-miss">${tr("exam_not_passed")}</span>`;
           const dt = h.completed_at ? new Date(h.completed_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
-          const timeStr = h.timed_out ? `${formatTimeMMSS(h.elapsed_seconds)} (timeout)` : formatTimeMMSS(h.elapsed_seconds);
+          const timeStr = h.timed_out
+            ? `${formatTimeMMSS(h.elapsed_seconds)} (${state.settings.ui_language === "de" ? "Zeit abgelaufen" : "timeout"})`
+            : formatTimeMMSS(h.elapsed_seconds);
           return `
             <div class="exam-history-row">
               <div class="exam-history-left">
@@ -1350,15 +1388,31 @@
   }
 
   async function handleResetProgress() {
-    const clearBookmarks = Boolean($("chk-clear-bookmarks").checked);
+    const clearBookmarks = Boolean($("chk-clear-bookmarks")?.checked);
+    const clearExamHistory = $("chk-clear-exam-history")
+      ? Boolean($("chk-clear-exam-history").checked)
+      : true;
     const data = await apiFetch("/api/progress/reset", {
       method: "POST",
-      body: JSON.stringify({ clear_bookmarks: clearBookmarks }),
+      body: JSON.stringify({
+        clear_bookmarks: clearBookmarks,
+        clear_exam_history: clearExamHistory,
+      }),
     });
     state.recentIds = [];
-    $("chk-clear-bookmarks").checked = false;
+    state.currentQuestion = null;
+    state.currentProgress = null;
+    examState.results = null;
+    if ($("chk-clear-bookmarks")) $("chk-clear-bookmarks").checked = false;
     closeModal("modal-reset");
     renderDashboard(data.dashboard);
+    if (state.view === "failed") loadFailedList();
+    if (state.view === "saved") loadSavedList();
+    const fb = $("settings-reset-feedback");
+    if (fb && state.view === "settings") {
+      fb.textContent = tr("reset_done");
+      fb.className = "settings-feedback is-ok";
+    }
   }
 
   // ==================== EVENTS ====================
@@ -1416,6 +1470,8 @@
     $("btn-open-saved-hero").addEventListener("click", () => switchView("saved"));
     $("kpi-failed-card").addEventListener("click", () => switchView("failed", { scope: "active" }));
     $("btn-open-backup").addEventListener("click", openBackupModal);
+    $("btn-modal-save-file").addEventListener("click", handleSaveBackupFile);
+    $("btn-modal-load-file").addEventListener("click", handleLoadBackupFileTrigger);
     $("btn-copy-backup").addEventListener("click", copyBackupJson);
     $("btn-restore-backup").addEventListener("click", restoreBackupJson);
     $("btn-open-reset").addEventListener("click", () => openModal("modal-reset"));
@@ -1585,9 +1641,15 @@
 
   function showBackupFeedback(ok, msg) {
     const fb = $("settings-backup-feedback");
-    if (!fb) return;
-    fb.textContent = msg;
-    fb.className = `settings-feedback ${ok ? "is-ok" : "is-err"}`;
+    if (fb) {
+      fb.textContent = msg;
+      fb.className = `settings-feedback ${ok ? "is-ok" : "is-err"}`;
+    }
+    const modalStatus = $("backup-status");
+    if (modalStatus) {
+      modalStatus.textContent = msg;
+      modalStatus.className = `upload-status ${ok ? "is-ok" : "is-err"}`;
+    }
   }
 
   function handleSaveBackupFile() {
@@ -1693,46 +1755,20 @@
   }
 
   async function handleSettingsReset() {
-    const clearBookmarks = Boolean($("setting-reset-bookmarks")?.checked);
-    const clearExamHistory = Boolean($("setting-reset-exam-history")?.checked);
-    const confirmed = window.confirm(
-      "Reset all study streaks, wrong counts, and attempt history so you can practice all 197 questions again?"
-    );
-    if (!confirmed) return;
-
-    const btn = $("btn-settings-reset");
-    const fb = $("settings-reset-feedback");
-    btn.disabled = true;
-    try {
-      const res = await apiFetch("/api/progress/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clear_bookmarks: clearBookmarks,
-          clear_exam_history: clearExamHistory,
-        }),
-      });
-      state.recentIds = [];
-      state.currentQuestion = null;
-      if (res.dashboard) renderDashboard(res.dashboard);
-      if (fb) {
-        fb.textContent = "Progress reset! All 197 questions are back in your active study pool.";
-        fb.className = "settings-feedback is-ok";
-      }
-    } catch (err) {
-      if (fb) {
-        fb.textContent = err.message;
-        fb.className = "settings-feedback is-err";
-      }
-    } finally {
-      btn.disabled = false;
+    if ($("chk-clear-bookmarks") && $("setting-reset-bookmarks")) {
+      $("chk-clear-bookmarks").checked = Boolean($("setting-reset-bookmarks").checked);
     }
+    if ($("chk-clear-exam-history") && $("setting-reset-exam-history")) {
+      $("chk-clear-exam-history").checked = Boolean($("setting-reset-exam-history").checked);
+    }
+    openModal("modal-reset");
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getPreferredTheme());
     bindEvents();
-    loadSettings();
-    loadDashboard();
+    loadSettings().then(() => {
+      loadDashboard();
+    });
   });
 })();

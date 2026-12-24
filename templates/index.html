@@ -184,10 +184,10 @@
           Serverless local SQLite storage · Pictures status: <span id="footer-images-status">checking…</span>
         </div>
         <div class="footer-actions">
-          <button class="btn btn-ghost btn-sm" id="btn-open-pdf-footer" type="button">
+          <button class="btn btn-ghost btn-sm" id="btn-open-pdf-footer" data-i18n="footer_reimport_pdf" type="button">
             Re-import PDF Pictures
           </button>
-          <button class="btn btn-ghost-danger btn-sm" id="btn-open-reset" type="button">
+          <button class="btn btn-ghost-danger btn-sm" id="btn-open-reset" data-i18n="footer_reset" type="button">
             Reset Progress
           </button>
         </div>
@@ -198,34 +198,32 @@
     <section id="view-study" class="view" aria-label="Study Quiz">
       <div class="study-toolbar">
         <div class="study-mode-group">
-          <span class="mode-pill" id="study-mode-pill">Smart Study</span>
-          <span class="study-remaining" id="study-remaining-text">Loading…</span>
+          <span class="mode-pill" id="study-mode-pill" data-i18n="mode_smart">Smart Study</span>
+          <span class="study-remaining" id="study-remaining-text" data-i18n="study_loading">Loading…</span>
         </div>
         <div class="study-toolbar-actions">
-          <button class="btn btn-secondary btn-sm is-hidden" id="btn-switch-mode" type="button">
+          <button class="btn btn-secondary btn-sm is-hidden" id="btn-switch-mode" data-i18n="mode_failed" type="button">
             Drill Failed Questions
           </button>
-          <button class="btn btn-ghost btn-sm" id="btn-study-back-dash" type="button">
+          <button class="btn btn-ghost btn-sm" id="btn-study-back-dash" data-i18n="btn_dashboard" type="button">
             Dashboard
           </button>
         </div>
       </div>
 
       <div id="bonus-review-banner" class="alert-banner alert-teal is-hidden">
-        <div class="alert-banner-body">
-          <strong>Exam Ready!</strong> You have mastered all 197 questions (2/2). You are now in Bonus Review mode — feel free to keep sharpening tricky questions.
+        <div class="alert-banner-body" data-i18n="study_bonus_banner">
+          Exam Ready! You have mastered all 197 questions. You are now in Bonus Review mode.
         </div>
       </div>
 
       <div id="study-empty-state" class="card empty-state is-hidden">
         <div class="empty-icon">✓</div>
-        <h2 id="study-empty-title">All failed questions cleared!</h2>
-        <p id="study-empty-text">
-          You answered every previously failed question correctly twice in a row.
-        </p>
+        <h2 id="study-empty-title" data-i18n="study_empty_failed_title">All failed questions cleared!</h2>
+        <p id="study-empty-text"></p>
         <div class="empty-actions">
-          <button class="btn btn-primary" id="btn-empty-smart" type="button">Continue Smart Study</button>
-          <button class="btn btn-secondary" id="btn-empty-dash" type="button">Back to Dashboard</button>
+          <button class="btn btn-primary" id="btn-empty-smart" data-i18n="btn_continue_smart_study" type="button">Continue Smart Study</button>
+          <button class="btn btn-secondary" id="btn-empty-dash" data-i18n="btn_back_to_dash" type="button">Back to Dashboard</button>
         </div>
       </div>
 
@@ -392,7 +390,7 @@
             <span class="exam-timer-pill" id="exam-timer">⏱ 20:00</span>
             <span class="study-remaining" id="exam-progress-text">Question 1 of 30 · 0 answered</span>
           </div>
-          <button class="btn btn-danger-soft btn-sm" id="btn-exam-finish" type="button">
+          <button class="btn btn-danger-soft btn-sm" id="btn-exam-finish" data-i18n="btn_exam_finish" type="button">
             Finish &amp; Grade
           </button>
         </div>
@@ -410,7 +408,7 @@
 
           <h2 class="q-text" id="exam-q-text"></h2>
           <p class="q-text-de is-hidden" id="exam-q-text-de"></p>
-          <p class="q-hint">Select all correct answers — one, several, or all options may be correct.</p>
+          <p class="q-hint" data-i18n="q_hint">Select all correct answers — one, several, or all options may be correct.</p>
 
           <div id="exam-img-wrap" class="q-image-wrap is-hidden">
             <img id="exam-img" class="q-image" alt="Dog expressive behaviour illustration" />
@@ -419,8 +417,8 @@
           <div id="exam-options" class="options-list" role="group" aria-label="Mock exam choices"></div>
 
           <div class="exam-nav-footer">
-            <button class="btn btn-secondary" id="btn-exam-prev" type="button">← Previous</button>
-            <button class="btn btn-primary" id="btn-exam-next" type="button">Next →</button>
+            <button class="btn btn-secondary" id="btn-exam-prev" data-i18n="btn_exam_prev" type="button">← Previous</button>
+            <button class="btn btn-primary" id="btn-exam-next" data-i18n="btn_exam_next" type="button">Next →</button>
           </div>
         </article>
       </div>
@@ -433,17 +431,17 @@
             <p class="exam-result-meta" id="exam-result-meta">Completed in 11:42 · Pass mark: 24/30</p>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary" id="btn-exam-retry" type="button">New Mock Exam</button>
-            <button class="btn btn-secondary" id="btn-exam-to-dash" type="button">Dashboard</button>
+            <button class="btn btn-primary" id="btn-exam-retry" data-i18n="btn_exam_retry" type="button">New Mock Exam</button>
+            <button class="btn btn-secondary" id="btn-exam-to-dash" data-i18n="btn_dashboard" type="button">Dashboard</button>
           </div>
         </div>
 
         <div class="filter-bar">
           <button class="filter-pill is-active" data-exam-filter="all" type="button">
-            All Questions (<span id="exam-filter-all-count">30</span>)
+            <span data-i18n="exam_filter_all">All Questions</span> (<span id="exam-filter-all-count">30</span>)
           </button>
           <button class="filter-pill" data-exam-filter="wrong" type="button">
-            Wrong / Unanswered (<span id="exam-filter-wrong-count">0</span>)
+            <span data-i18n="exam_filter_wrong">Wrong / Unanswered</span> (<span id="exam-filter-wrong-count">0</span>)
           </button>
         </div>
 
@@ -680,19 +678,23 @@
   <div id="modal-reset" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="modal-reset-title">Reset All Study Progress?</h2>
+        <h2 id="modal-reset-title" data-i18n="modal_reset_title">Reset All Study Progress?</h2>
         <button class="modal-close" data-close-modal="modal-reset" type="button" aria-label="Close">&times;</button>
       </div>
-      <p class="modal-desc">
-        This clears all mastery streaks, wrong counts, and attempt history from your local SQLite database. Your saved bookmarks and the 197 exam questions remain untouched unless checked below.
+      <p class="modal-desc" data-i18n="modal_reset_desc">
+        This clears all mastery streaks, wrong counts, and attempt history so all 197 questions return to your active study pool.
       </p>
       <label class="checkbox-inline">
+        <input type="checkbox" id="chk-clear-exam-history" checked />
+        <span data-i18n="chk_reset_exam_history">Also clear Mock Exam score history</span>
+      </label>
+      <label class="checkbox-inline">
         <input type="checkbox" id="chk-clear-bookmarks" />
-        <span>Also clear all saved bookmarks</span>
+        <span data-i18n="chk_reset_bookmarks">Also clear all Saved bookmarks</span>
       </label>
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close-modal="modal-reset" type="button">Cancel</button>
-        <button class="btn btn-danger" id="btn-confirm-reset" type="button">Yes, Reset Progress</button>
+        <button class="btn btn-ghost" data-close-modal="modal-reset" data-i18n="btn_cancel" type="button">Cancel</button>
+        <button class="btn btn-danger" id="btn-confirm-reset" data-i18n="btn_confirm_reset" type="button">Yes, Reset Progress</button>
       </div>
     </div>
   </div>
