@@ -22,6 +22,7 @@ def _asset_pairs() -> list[tuple[Path, Path]]:
     pairs: list[tuple[Path, Path]] = [
         (ROOT / "data" / "questions.json", ANDROID_WWW / "data" / "questions.json"),
         (ROOT / "static" / "css" / "styles.css", ANDROID_WWW / "css" / "styles.css"),
+        (ROOT / "static" / "js" / "i18n.js", ANDROID_WWW / "js" / "i18n.js"),
     ]
     for qid in PICTURE_IDS:
         pairs.append(

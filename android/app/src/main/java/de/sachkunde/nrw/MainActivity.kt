@@ -13,21 +13,98 @@ import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var container: FrameLayout
     private lateinit var webView: WebView
+    private var pendingBackupJson: String? = null
+
+    private val createBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        val content = pendingBackupJson
+        pendingBackupJson = null
+        if (uri == null || content == null) {
+            notifyBackupSaved(false, "cancelled")
+            return@registerForActivityResult
+        }
+        try {
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(content.toByteArray(Charsets.UTF_8))
+                out.flush()
+            } ?: throw IllegalStateException("Could not open file for writing.")
+            notifyBackupSaved(true, "saved")
+        } catch (err: Exception) {
+            notifyBackupSaved(false, err.message ?: "Save failed")
+        }
+    }
+
+    private val openBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) {
+            return@registerForActivityResult
+        }
+        try {
+            val text = contentResolver.openInputStream(uri)?.use { input ->
+                val bytes = input.readBytes()
+                if (bytes.size > 5 * 1024 * 1024) {
+                    throw IllegalStateException("Backup file is too large.")
+                }
+                String(bytes, Charsets.UTF_8)
+            } ?: throw IllegalStateException("Could not read selected file.")
+            val quoted = JSONObject.quote(text)
+            webView.evaluateJavascript(
+                "window.__onAndroidBackupLoaded && window.__onAndroidBackupLoaded($quoted);",
+                null,
+            )
+        } catch (err: Exception) {
+            val quotedErr = JSONObject.quote(err.message ?: "Load failed")
+            webView.evaluateJavascript(
+                "window.__onAndroidBackupError && window.__onAndroidBackupError($quotedErr);",
+                null,
+            )
+        }
+    }
+
+    private fun notifyBackupSaved(ok: Boolean, msg: String) {
+        val quoted = JSONObject.quote(msg)
+        webView.evaluateJavascript(
+            "window.__onAndroidBackupSaved && window.__onAndroidBackupSaved($ok, $quoted);",
+            null,
+        )
+    }
 
     private inner class ThemeBridge {
         @JavascriptInterface
         fun setDark(isDark: Boolean) {
             runOnUiThread {
                 applySystemBarTheme(isDark)
+            }
+        }
+    }
+
+    private inner class BackupBridge {
+        @JavascriptInterface
+        fun saveToFile(filename: String, jsonContent: String) {
+            runOnUiThread {
+                pendingBackupJson = jsonContent
+                val safeName = if (filename.isBlank()) "sachkunde-nrw-backup.json" else filename
+                createBackupLauncher.launch(safeName)
+            }
+        }
+
+        @JavascriptInterface
+        fun loadFromFile() {
+            runOnUiThread {
+                openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
             }
         }
     }
@@ -87,6 +164,7 @@ class MainActivity : AppCompatActivity() {
             overScrollMode = WebView.OVER_SCROLL_NEVER
 
             addJavascriptInterface(ThemeBridge(), "AndroidTheme")
+            addJavascriptInterface(BackupBridge(), "AndroidBackup")
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(

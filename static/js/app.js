@@ -22,6 +22,7 @@
       mastery_target: 2,
       show_german: true,
       shuffle_options: true,
+      ui_language: "de",
       exam_question_count: 30,
       exam_duration_minutes: 20,
     },
@@ -78,6 +79,25 @@
 
   // ==================== DOM HELPERS ====================
   const $ = (id) => document.getElementById(id);
+  const I18N = window.SACHKUNDE_I18N;
+
+  function tr(key, vars) {
+    return I18N ? I18N.t(state.settings.ui_language, key, vars) : key;
+  }
+
+  function catLabel(num, fallbackEn) {
+    return I18N ? I18N.categoryName(state.settings.ui_language, num, fallbackEn) : fallbackEn;
+  }
+
+  function qLangParts(q) {
+    if (I18N) return I18N.primarySecondaryQuestion(state.settings.ui_language, q);
+    return {
+      primaryText: q.question_text,
+      secondaryText: q.question_text_de || "",
+      primaryOpts: q.options || {},
+      secondaryOpts: q.options_de || {},
+    };
+  }
 
   function escapeHtml(str) {
     return String(str)
@@ -211,30 +231,45 @@
     $("hero-readiness-pct").textContent = `${Math.round(pct)}%`;
 
     // Hero copy & buttons
+    const lang = state.settings.ui_language;
     const target = o.mastery_target || state.settings.mastery_target || 2;
     const masteryPhrase = formatMasteryPhrase(target);
     const remaining = o.total_questions - o.mastered_count;
     if (o.is_exam_ready) {
-      $("hero-eyebrow").textContent = "All 197 Questions Mastered";
-      $("hero-title").textContent = "You are Exam Ready!";
+      $("hero-eyebrow").textContent = tr("hero_eyebrow_mastered");
+      $("hero-title").textContent = tr("hero_title_ready");
       $("hero-subtitle").innerHTML =
-        `You answered every single question correctly <strong>${masteryPhrase}</strong>. Use Smart Study anytime for bonus review.`;
-      $("btn-start-smart").textContent = "Bonus Review";
+        lang === "de"
+          ? `Du hast jede einzelne Frage <strong>${masteryPhrase}</strong> richtig beantwortet. Nutze den Lernmodus jederzeit zur Wiederholung.`
+          : `You answered every single question correctly <strong>${masteryPhrase}</strong>. Use Smart Study anytime for bonus review.`;
+      $("btn-start-smart").textContent = tr("btn_bonus_review");
     } else if (o.total_attempts === 0) {
-      $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
-      $("hero-title").textContent = "Ready to start studying?";
+      $("hero-eyebrow").textContent = tr("hero_eyebrow_default");
+      $("hero-title").textContent = tr("hero_title_start");
       $("hero-subtitle").innerHTML =
-        `Answer each of the 197 questions correctly <strong>${masteryPhrase}</strong> to reach 100% exam readiness.`;
-      $("btn-start-smart").textContent = "Start Smart Study";
+        lang === "de"
+          ? `Beantworte jede der 197 Fragen <strong>${masteryPhrase}</strong> richtig, um 100 % Prüfungsreife zu erreichen.`
+          : `Answer each of the 197 questions correctly <strong>${masteryPhrase}</strong> to reach 100% exam readiness.`;
+      $("btn-start-smart").textContent = tr("btn_start_smart");
     } else {
-      $("hero-eyebrow").textContent = "NRW § 11 LHundG Preparation";
-      $("hero-title").textContent = `${o.mastered_count} of ${o.total_questions} questions mastered`;
-      $("hero-subtitle").innerHTML = `<strong>${pluralize(remaining, "question")}</strong> left to answer correctly ${masteryPhrase}${
-        o.failed_active_count > 0
-          ? ` — including <strong>${pluralize(o.failed_active_count, "failed question")}</strong> queued for retry.`
-          : "."
-      }`;
-      $("btn-start-smart").textContent = "Continue Smart Study";
+      $("hero-eyebrow").textContent = tr("hero_eyebrow_default");
+      $("hero-title").textContent = tr("hero_title_progress", {
+        mastered: o.mastered_count,
+        total: o.total_questions,
+      });
+      $("hero-subtitle").innerHTML =
+        lang === "de"
+          ? `Noch <strong>${remaining} Fragen</strong> ${masteryPhrase} richtig zu beantworten${
+              o.failed_active_count > 0
+                ? ` — inklusive <strong>${o.failed_active_count} Fehlerfragen</strong> zur Wiederholung.`
+                : "."
+            }`
+          : `<strong>${pluralize(remaining, "question")}</strong> left to answer correctly ${masteryPhrase}${
+              o.failed_active_count > 0
+                ? ` — including <strong>${pluralize(o.failed_active_count, "failed question")}</strong> queued for retry.`
+                : "."
+            }`;
+      $("btn-start-smart").textContent = tr("btn_continue_smart");
     }
 
     const failedHeroBtn = $("btn-start-failed-hero");
@@ -246,26 +281,28 @@
     savedHeroBtn.classList.toggle("is-hidden", o.bookmarked_count === 0);
 
     // KPIs
-    if ($("kpi-mastered-label")) $("kpi-mastered-label").textContent = `Mastered (${target}/${target})`;
+    if ($("kpi-mastered-label")) $("kpi-mastered-label").textContent = tr("kpi_mastered_label", { target });
     if ($("kpi-mastered-meta")) {
-      $("kpi-mastered-meta").textContent = target === 1 ? "1 correct answer" : `${target} consecutive right`;
+      $("kpi-mastered-meta").textContent =
+        target === 1 ? tr("kpi_mastered_meta_1") : tr("kpi_mastered_meta_n", { target });
     }
     if ($("kpi-in-progress-label")) {
-      $("kpi-in-progress-label").textContent = target === 2 ? "In Progress (1/2)" : `In Progress (<${target})`;
+      $("kpi-in-progress-label").textContent =
+        target === 2 ? tr("kpi_progress_label_2") : tr("kpi_progress_label_n", { target });
     }
     if ($("kpi-in-progress-meta")) {
       $("kpi-in-progress-meta").textContent =
-        target === 1 ? "Instant mastery enabled" : `Needs ${target} in a row`;
+        target === 1 ? tr("kpi_progress_meta_1") : tr("kpi_progress_meta_n", { target });
     }
     if ($("leg-progress-label")) {
-      $("leg-progress-label").textContent = target === 2 ? "In Progress 1/2" : "In Progress";
+      $("leg-progress-label").textContent = target === 2 ? tr("leg_progress_2") : tr("leg_progress");
     }
     $("kpi-mastered").textContent = `${o.mastered_count} / ${o.total_questions}`;
     $("kpi-in-progress").textContent = String(o.in_progress_count);
     $("kpi-failed").textContent = String(o.failed_active_count);
-    $("kpi-failed-meta").textContent = `${o.previously_missed_count} ever missed · click to review`;
+    $("kpi-failed-meta").textContent = tr("kpi_failed_meta", { count: o.previously_missed_count });
     $("kpi-accuracy").textContent = o.total_attempts > 0 ? `${o.accuracy_pct}%` : "—";
-    $("kpi-attempts").textContent = `${pluralize(o.total_attempts, "answer")} submitted`;
+    $("kpi-attempts").textContent = tr("kpi_attempts", { count: o.total_attempts });
 
     // Stacked distribution bar
     const total = Math.max(o.total_questions, 1);
@@ -273,7 +310,10 @@
     $("seg-progress").style.width = `${(o.in_progress_count / total) * 100}%`;
     $("seg-failed").style.width = `${(o.failed_active_count / total) * 100}%`;
     $("seg-unseen").style.width = `${(o.unseen_count / total) * 100}%`;
-    $("dist-summary").textContent = `${o.mastered_count} of ${o.total_questions} mastered`;
+    $("dist-summary").textContent = tr("dist_summary", {
+      mastered: o.mastered_count,
+      total: o.total_questions,
+    });
     $("leg-mastered").textContent = String(o.mastered_count);
     $("leg-progress").textContent = String(o.in_progress_count);
     $("leg-failed").textContent = String(o.failed_active_count);
@@ -297,14 +337,15 @@
         const mPct = (c.mastered / c.total) * 100;
         const pPct = (c.in_progress / c.total) * 100;
         const fPct = (c.failed_active / c.total) * 100;
+        const cName = catLabel(c.category_num, c.category_name);
         const failedPill =
           c.failed_active > 0
-            ? `<span class="cat-failed-tag">${c.failed_active} failed</span>`
+            ? `<span class="cat-failed-tag">${c.failed_active} ${state.settings.ui_language === "de" ? "falsch" : "failed"}</span>`
             : "";
         return `
-          <button class="cat-item cat-item-clickable" type="button" data-cat-num="${c.category_num}" title="Practice ${escapeHtml(c.category_name)}">
+          <button class="cat-item cat-item-clickable" type="button" data-cat-num="${c.category_num}" title="${escapeHtml(cName)}">
             <div class="cat-top">
-              <span class="cat-name">${c.category_num}. ${escapeHtml(c.category_name)}</span>
+              <span class="cat-name">${c.category_num}. ${escapeHtml(cName)}</span>
               <span class="cat-counts">
                 ${failedPill}
                 <span>${c.mastered}/${c.total} →</span>
@@ -521,14 +562,16 @@
     }
   }
 
-  function renderQuestionCard(q, progress) {
-    $("q-category-chip").textContent = `${q.category_num}. ${q.category_name}`;
-    $("q-id-chip").textContent = `Question #${q.id}`;
-    $("q-text").textContent = q.question_text;
+  function renderQuestionCard(q, progress, preserveOrder = false) {
+    const parts = qLangParts(q);
+    $("q-category-chip").textContent = `${q.category_num}. ${catLabel(q.category_num, q.category_name)}`;
+    $("q-id-chip").textContent =
+      state.settings.ui_language === "de" ? `Frage #${q.id}` : `Question #${q.id}`;
+    $("q-text").textContent = parts.primaryText;
 
     const qDeEl = $("q-text-de");
-    if (q.question_text_de) {
-      qDeEl.textContent = q.question_text_de;
+    if (parts.secondaryText) {
+      qDeEl.textContent = parts.secondaryText;
       qDeEl.classList.remove("is-hidden");
     } else {
       qDeEl.textContent = "";
@@ -560,21 +603,23 @@
 
     // Bilingual options (canonical keys preserved in data-letter; visual order optionally shuffled)
     const optionsEl = $("q-options");
-    const letters = getOptionOrder(q.options);
+    const letters =
+      preserveOrder && state.currentOptionOrder.length > 0
+        ? state.currentOptionOrder
+        : getOptionOrder(q.options);
     state.currentOptionOrder = letters;
-    const optsDe = q.options_de || {};
     optionsEl.innerHTML = letters
       .map((canonicalLetter, idx) => {
         const displayLetter = DISPLAY_LETTERS[idx] || canonicalLetter;
-        const deLine = optsDe[canonicalLetter]
-          ? `<span class="opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
-          : "";
+        const isSel = state.selectedOptions.has(canonicalLetter);
+        const secText = parts.secondaryOpts[canonicalLetter];
+        const deLine = secText ? `<span class="opt-de">${escapeHtml(secText)}</span>` : "";
         return `
-          <button class="option-btn" type="button" data-letter="${canonicalLetter}" data-display-letter="${displayLetter}" aria-pressed="false">
+          <button class="option-btn ${isSel ? "is-selected" : ""}" type="button" data-letter="${canonicalLetter}" data-display-letter="${displayLetter}" aria-pressed="${isSel}">
             <span class="opt-check" aria-hidden="true">✓</span>
             <span class="opt-letter">${displayLetter}.</span>
             <span class="opt-body">
-              <span class="opt-en">${escapeHtml(q.options[canonicalLetter])}</span>
+              <span class="opt-en">${escapeHtml(parts.primaryOpts[canonicalLetter])}</span>
               ${deLine}
             </span>
           </button>
@@ -760,38 +805,39 @@
   // ==================== SHARED REVIEW CARD BUILDER (FAILED & SAVED) ====================
   function buildReviewCardHtml(item, prefix) {
     const { question: q, progress: p } = item;
+    const parts = qLangParts(q);
+    const isDe = state.settings.ui_language === "de";
     const missBadge =
       p.total_wrong > 0
-        ? `<span class="badge-miss">Missed ${p.total_wrong}×</span>`
+        ? `<span class="badge-miss">${isDe ? "Falsch" : "Missed"} ${p.total_wrong}×</span>`
         : "";
     const streakBadge = p.is_mastered
-      ? `<span class="badge-streak is-mastered">✓ Mastered (${p.mastery_target}/${p.mastery_target})</span>`
-      : `<span class="badge-streak">Streak ${p.consecutive_correct}/${p.mastery_target}</span>`;
+      ? `<span class="badge-streak is-mastered">✓ ${isDe ? "Gemeistert" : "Mastered"} (${p.mastery_target}/${p.mastery_target})</span>`
+      : `<span class="badge-streak">${isDe ? "Serie" : "Streak"} ${p.consecutive_correct}/${p.mastery_target}</span>`;
 
     const imgHtml =
       q.image_filename && q.image_available
         ? `<img class="failed-thumb" src="${q.image_url}?v=${state.imageCacheBust}" alt="Question ${q.id} illustration" />`
         : "";
 
-    const qDeHtml = q.question_text_de
-      ? `<p class="failed-q-text-de">${escapeHtml(q.question_text_de)}</p>`
+    const qSecHtml = parts.secondaryText
+      ? `<p class="failed-q-text-de">${escapeHtml(parts.secondaryText)}</p>`
       : "";
 
     const correctSet = new Set(q.correct_answers);
-    const optsDe = q.options_de || {};
     const optsHtml = Object.keys(q.options)
       .sort()
       .map((letter) => {
         const isRight = correctSet.has(letter);
-        const deLine = optsDe[letter]
-          ? `<span class="review-opt-de">${escapeHtml(optsDe[letter])}</span>`
+        const secLine = parts.secondaryOpts[letter]
+          ? `<span class="review-opt-de">${escapeHtml(parts.secondaryOpts[letter])}</span>`
           : "";
         return `
           <div class="review-opt ${isRight ? "is-correct" : ""}">
             <span>${isRight ? "✓" : "•"}</span>
             <span class="review-opt-text">
-              <span><strong>${letter}.</strong> ${escapeHtml(q.options[letter])}</span>
-              ${deLine}
+              <span><strong>${letter}.</strong> ${escapeHtml(parts.primaryOpts[letter])}</span>
+              ${secLine}
             </span>
           </div>
         `;
@@ -799,14 +845,14 @@
       .join("");
 
     const savedClass = p.is_bookmarked ? "is-bookmarked" : "";
-    const savedLabel = p.is_bookmarked ? "Saved" : "Save";
+    const savedLabel = p.is_bookmarked ? tr("btn_saved_state") : tr("btn_save");
 
     return `
       <article class="failed-card" data-card-qid="${q.id}">
         <div class="failed-card-top">
           <div class="q-meta-left">
-            <span class="q-cat-chip">${q.category_num}. ${escapeHtml(q.category_name)}</span>
-            <span class="q-id-chip">Question #${q.id}</span>
+            <span class="q-cat-chip">${q.category_num}. ${escapeHtml(catLabel(q.category_num, q.category_name))}</span>
+            <span class="q-id-chip">${isDe ? "Frage" : "Question"} #${q.id}</span>
           </div>
           <div class="failed-badges">
             ${missBadge}
@@ -818,10 +864,10 @@
             </button>
           </div>
         </div>
-        <p class="failed-q-text">${escapeHtml(q.question_text)}</p>
-        ${qDeHtml}
+        <p class="failed-q-text">${escapeHtml(parts.primaryText)}</p>
+        ${qSecHtml}
         <button class="btn btn-secondary btn-sm btn-toggle-drawer" type="button" data-drawer="${prefix}-drawer-${q.id}">
-          Show Correct Answer${q.correct_answers.length > 1 ? "s" : ""} (${q.correct_answers.join(", ")})
+          ${isDe ? "Richtige Antwort(en) zeigen" : `Show Correct Answer${q.correct_answers.length > 1 ? "s" : ""}`} (${q.correct_answers.join(", ")})
         </button>
         <div class="failed-answers-drawer is-hidden" id="${prefix}-drawer-${q.id}">
           ${imgHtml}
@@ -1092,17 +1138,22 @@
     const q = examState.questions[examState.index];
     if (!q) return;
 
+    const parts = qLangParts(q);
     const total = examState.questions.length;
     const answered = countExamAnswered();
-    $("exam-progress-text").textContent = `Question ${examState.index + 1} of ${total} · ${answered} answered`;
-    $("exam-cat-chip").textContent = `${q.category_num}. ${q.category_name}`;
-    $("exam-qid-chip").textContent = `Question #${q.id}`;
+    $("exam-progress-text").textContent =
+      state.settings.ui_language === "de"
+        ? `Frage ${examState.index + 1} von ${total} · ${answered} beantwortet`
+        : `Question ${examState.index + 1} of ${total} · ${answered} answered`;
+    $("exam-cat-chip").textContent = `${q.category_num}. ${catLabel(q.category_num, q.category_name)}`;
+    $("exam-qid-chip").textContent =
+      state.settings.ui_language === "de" ? `Frage #${q.id}` : `Question #${q.id}`;
     $("exam-index-chip").textContent = `${examState.index + 1} / ${total}`;
-    $("exam-q-text").textContent = q.question_text;
+    $("exam-q-text").textContent = parts.primaryText;
 
     const qDeEl = $("exam-q-text-de");
-    if (q.question_text_de) {
-      qDeEl.textContent = q.question_text_de;
+    if (parts.secondaryText) {
+      qDeEl.textContent = parts.secondaryText;
       qDeEl.classList.remove("is-hidden");
     } else {
       qDeEl.textContent = "";
@@ -1121,21 +1172,19 @@
 
     const selectedSet = examState.answers[q.id] || new Set();
     const letters = examState.optionOrders[q.id] || Object.keys(q.options).sort();
-    const optsDe = q.options_de || {};
     const optionsEl = $("exam-options");
     optionsEl.innerHTML = letters
       .map((canonicalLetter, idx) => {
         const displayLetter = DISPLAY_LETTERS[idx] || canonicalLetter;
         const isSel = selectedSet.has(canonicalLetter);
-        const deLine = optsDe[canonicalLetter]
-          ? `<span class="opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
-          : "";
+        const secText = parts.secondaryOpts[canonicalLetter];
+        const deLine = secText ? `<span class="opt-de">${escapeHtml(secText)}</span>` : "";
         return `
           <button class="option-btn ${isSel ? "is-selected" : ""}" type="button" data-letter="${canonicalLetter}" data-display-letter="${displayLetter}" aria-pressed="${isSel}">
             <span class="opt-check" aria-hidden="true">✓</span>
             <span class="opt-letter">${displayLetter}.</span>
             <span class="opt-body">
-              <span class="opt-en">${escapeHtml(q.options[canonicalLetter])}</span>
+              <span class="opt-en">${escapeHtml(parts.primaryOpts[canonicalLetter])}</span>
               ${deLine}
             </span>
           </button>
@@ -1252,22 +1301,23 @@
     listEl.innerHTML = items
       .map((item, idx) => {
         const q = item.question;
+        const parts = qLangParts(q);
         const selectedSet = new Set(item.selected);
         const correctSet = new Set(q.correct_answers);
+        const isDe = state.settings.ui_language === "de";
         const statusBadge = item.is_correct
-          ? `<span class="badge-pass">✓ Correct</span>`
+          ? `<span class="badge-pass">✓ ${isDe ? "Richtig" : "Correct"}</span>`
           : item.is_unanswered
-          ? `<span class="badge-miss">Unanswered</span>`
-          : `<span class="badge-miss">✕ Incorrect</span>`;
-        const qDeHtml = q.question_text_de
-          ? `<p class="failed-q-text-de">${escapeHtml(q.question_text_de)}</p>`
+          ? `<span class="badge-miss">${isDe ? "Unbeantwortet" : "Unanswered"}</span>`
+          : `<span class="badge-miss">✕ ${isDe ? "Falsch" : "Incorrect"}</span>`;
+        const qDeHtml = parts.secondaryText
+          ? `<p class="failed-q-text-de">${escapeHtml(parts.secondaryText)}</p>`
           : "";
         const imgHtml =
           q.image_filename && q.image_available
             ? `<img class="failed-thumb" src="${q.image_url}?v=${state.imageCacheBust}" alt="Question ${q.id} illustration" />`
             : "";
 
-        const optsDe = q.options_de || {};
         const order = examState.optionOrders[q.id] || Object.keys(q.options).sort();
         const optsHtml = order
           .map((canonicalLetter, optIdx) => {
@@ -1286,14 +1336,13 @@
               cls += " is-wrong-pick";
               sym = "✕";
             }
-            const deLine = optsDe[canonicalLetter]
-              ? `<span class="review-opt-de">${escapeHtml(optsDe[canonicalLetter])}</span>`
-              : "";
+            const secText = parts.secondaryOpts[canonicalLetter];
+            const deLine = secText ? `<span class="review-opt-de">${escapeHtml(secText)}</span>` : "";
             return `
               <div class="${cls}">
                 <span>${sym}</span>
                 <span class="review-opt-text">
-                  <span><strong>${displayLetter}.</strong> ${escapeHtml(q.options[canonicalLetter])}</span>
+                  <span><strong>${displayLetter}.</strong> ${escapeHtml(parts.primaryOpts[canonicalLetter])}</span>
                   ${deLine}
                 </span>
               </div>
@@ -1302,14 +1351,14 @@
           .join("");
 
         const savedClass = item.is_bookmarked ? "is-bookmarked" : "";
-        const savedLabel = item.is_bookmarked ? "Saved" : "Save";
+        const savedLabel = item.is_bookmarked ? tr("btn_saved_state") : tr("btn_save");
 
         return `
           <article class="failed-card">
             <div class="failed-card-top">
               <div class="q-meta-left">
-                <span class="q-cat-chip">${q.category_num}. ${escapeHtml(q.category_name)}</span>
-                <span class="q-id-chip">Question #${q.id}</span>
+                <span class="q-cat-chip">${q.category_num}. ${escapeHtml(catLabel(q.category_num, q.category_name))}</span>
+                <span class="q-id-chip">${isDe ? "Frage" : "Question"} #${q.id}</span>
               </div>
               <div class="failed-badges">
                 ${statusBadge}
@@ -1320,7 +1369,7 @@
                 </button>
               </div>
             </div>
-            <p class="failed-q-text">${idx + 1}. ${escapeHtml(q.question_text)}</p>
+            <p class="failed-q-text">${idx + 1}. ${escapeHtml(parts.primaryText)}</p>
             ${qDeHtml}
             ${imgHtml}
             <div>${optsHtml}</div>
@@ -1435,8 +1484,12 @@
     });
 
     // Settings & Reset view
+    $("btn-lang-toggle").addEventListener("click", toggleLanguage);
     $("btn-open-settings").addEventListener("click", () => switchView("settings"));
     $("btn-settings-back-dash").addEventListener("click", () => switchView("dashboard"));
+    $("setting-ui-language").addEventListener("change", (e) => {
+      setLanguage(e.target.value);
+    });
     $("setting-mastery-target").addEventListener("change", (e) => {
       saveSettingPatch({ mastery_target: Number(e.target.value) });
     });
@@ -1454,6 +1507,18 @@
     });
     $("setting-exam-duration").addEventListener("change", (e) => {
       saveSettingPatch({ exam_duration_minutes: Number(e.target.value) });
+    });
+    $("btn-backup-save-file").addEventListener("click", handleSaveBackupFile);
+    $("btn-backup-load-file").addEventListener("click", () => {
+      const inp = $("backup-file-input");
+      if (inp) {
+        inp.value = "";
+        inp.click();
+      }
+    });
+    $("backup-file-input").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleLoadBackupFile(file);
     });
     $("btn-settings-pdf").addEventListener("click", () => openModal("modal-pdf"));
     $("btn-settings-reset").addEventListener("click", handleSettingsReset);
@@ -1618,17 +1683,59 @@
 
   // ==================== SETTINGS & RESET ====================
   function formatMasteryPhrase(target) {
+    if (state.settings.ui_language === "de") {
+      if (target === 1) return "1×";
+      if (target === 2) return "2× hintereinander";
+      return `${target}× hintereinander`;
+    }
     if (target === 1) return "once";
     if (target === 2) return "twice in a row";
     return `${target} times in a row`;
   }
 
+  function refreshCurrentViewAfterLanguageChange() {
+    if (state.view === "dashboard") {
+      loadDashboard();
+    } else if (state.view === "study" && state.currentQuestion && state.currentProgress) {
+      renderQuestionCard(state.currentQuestion, state.currentProgress, true);
+    } else if (state.view === "failed") {
+      loadFailedList();
+    } else if (state.view === "saved") {
+      loadSavedList();
+    } else if (state.view === "exam") {
+      if (examState.active) renderExamQuestion();
+      else if (examState.results) renderExamResults();
+      else loadExamHistory();
+    }
+  }
+
+  async function setLanguage(lang) {
+    const clean = lang === "de" ? "de" : "en";
+    state.settings.ui_language = clean;
+    applySettingsToUI({ ui_language: clean });
+    refreshCurrentViewAfterLanguageChange();
+    await saveSettingPatch({ ui_language: clean });
+  }
+
+  function toggleLanguage() {
+    const next = state.settings.ui_language === "de" ? "en" : "de";
+    setLanguage(next);
+  }
+
   function applySettingsToUI(settings) {
     state.settings = { ...state.settings, ...settings };
     const s = state.settings;
+    const lang = s.ui_language === "en" ? "en" : "de";
+    s.ui_language = lang;
 
     document.documentElement.dataset.hideGerman = String(!s.show_german);
+    try {
+      localStorage.setItem("sachkunde_lang", lang);
+    } catch (_e) {}
 
+    if (I18N) I18N.applyStaticTranslations(lang);
+    if ($("lang-toggle-label")) $("lang-toggle-label").textContent = lang.toUpperCase();
+    if ($("setting-ui-language")) $("setting-ui-language").value = lang;
     if ($("setting-mastery-target")) $("setting-mastery-target").value = String(s.mastery_target);
     if ($("setting-show-german")) $("setting-show-german").checked = Boolean(s.show_german);
     if ($("setting-shuffle-options")) $("setting-shuffle-options").checked = Boolean(s.shuffle_options);
@@ -1641,13 +1748,68 @@
     // Update dynamic Mock Exam labels
     const heroExamBtn = $("btn-start-exam-hero");
     if (heroExamBtn) {
-      heroExamBtn.textContent = `Mock Exam (${s.exam_question_count} Q · ${s.exam_duration_minutes}m)`;
+      heroExamBtn.textContent =
+        lang === "de"
+          ? `Probeprüfung (${s.exam_question_count} F · ${s.exam_duration_minutes}m)`
+          : `Mock Exam (${s.exam_question_count} Q · ${s.exam_duration_minutes}m)`;
     }
     if ($("exam-rule-count")) $("exam-rule-count").textContent = String(s.exam_question_count);
     if ($("exam-rule-time")) $("exam-rule-time").textContent = `${s.exam_duration_minutes}:00`;
     if ($("exam-rule-pass")) {
       const passMark = Math.max(1, Math.round(s.exam_question_count * 0.8));
       $("exam-rule-pass").textContent = `${passMark} / ${s.exam_question_count}`;
+    }
+  }
+
+  async function handleSaveBackupFile() {
+    const fb = $("settings-backup-feedback");
+    try {
+      const payload = await apiFetch("/api/backup/export");
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const filename = `sachkunde-nrw-backup-${dateTag}.json`;
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (fb) {
+        fb.textContent = tr("backup_saved_ok");
+        fb.className = "settings-feedback is-ok";
+      }
+    } catch (err) {
+      if (fb) {
+        fb.textContent = err.message;
+        fb.className = "settings-feedback is-err";
+      }
+    }
+  }
+
+  async function handleLoadBackupFile(file) {
+    const fb = $("settings-backup-feedback");
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await apiFetch("/api/backup/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed),
+      });
+      if (res.settings) applySettingsToUI(res.settings);
+      if (res.dashboard) renderDashboard(res.dashboard);
+      if (fb) {
+        fb.textContent = tr("backup_loaded_ok");
+        fb.className = "settings-feedback is-ok";
+      }
+    } catch (err) {
+      if (fb) {
+        fb.textContent = tr("backup_invalid");
+        fb.className = "settings-feedback is-err";
+      }
     }
   }
 

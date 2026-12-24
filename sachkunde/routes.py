@@ -15,7 +15,13 @@ from flask import (
     send_from_directory,
 )
 
-from .db import get_settings, reset_progress, update_settings
+from .db import (
+    export_backup,
+    get_settings,
+    import_backup,
+    reset_progress,
+    update_settings,
+)
 from .engine import (
     evaluate_answer,
     generate_mock_exam,
@@ -232,6 +238,25 @@ def api_update_settings():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(updated)
+
+
+@bp.get("/api/backup/export")
+def api_backup_export():
+    return jsonify(export_backup(g.db))
+
+
+@bp.post("/api/backup/import")
+def api_backup_import():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Invalid backup JSON file."}), 400
+    try:
+        info = import_backup(g.db, body)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    stats = get_dashboard_stats(g.db, current_app.config["IMAGES_DIR"])
+    settings = get_settings(g.db)
+    return jsonify({**info, "dashboard": stats, "settings": settings})
 
 
 @bp.post("/api/progress/reset")

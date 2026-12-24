@@ -186,6 +186,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "mastery_target": 2,
     "show_german": True,
     "shuffle_options": True,
+    "ui_language": "de",
     "exam_question_count": 30,
     "exam_duration_minutes": 20,
 }
@@ -208,6 +209,7 @@ def get_settings(conn: sqlite3.Connection) -> dict[str, Any]:
     settings["mastery_target"] = max(1, min(5, int(settings["mastery_target"])))
     settings["show_german"] = bool(settings["show_german"])
     settings["shuffle_options"] = bool(settings["shuffle_options"])
+    settings["ui_language"] = "en" if settings.get("ui_language") == "en" else "de"
     settings["exam_question_count"] = max(5, min(197, int(settings["exam_question_count"])))
     settings["exam_duration_minutes"] = max(5, min(120, int(settings["exam_duration_minutes"])))
     return settings
@@ -235,6 +237,12 @@ def update_settings(conn: sqlite3.Connection, updates: dict[str, Any]) -> dict[s
         if not isinstance(val, bool):
             raise ValueError("shuffle_options must be a boolean.")
         to_save["shuffle_options"] = val
+
+    if "ui_language" in updates:
+        val = updates["ui_language"]
+        if val not in ("en", "de"):
+            raise ValueError("ui_language must be 'en' or 'de'.")
+        to_save["ui_language"] = val
 
     if "exam_question_count" in updates:
         val = updates["exam_question_count"]
@@ -303,3 +311,190 @@ def reset_progress(
         conn.execute("DELETE FROM attempt_history")
         if clear_exam_history:
             conn.execute("DELETE FROM mock_exam_history")
+
+
+def export_backup(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Export progress, bookmarks, settings, and mock exam history in Android-compatible JSON format."""
+    from datetime import datetime, timezone
+
+    prog_rows = conn.execute(
+        """
+        SELECT question_id, consecutive_correct, total_attempts, total_correct,
+               total_wrong, needs_remediation, last_result, last_answered_at,
+               mastered_at, is_bookmarked, bookmarked_at
+        FROM question_progress
+        WHERE total_attempts > 0 OR is_bookmarked = 1
+        """
+    ).fetchall()
+    progress: dict[str, Any] = {}
+    for r in prog_rows:
+        progress[str(r["question_id"])] = {
+            "consecutive_correct": int(r["consecutive_correct"]),
+            "total_attempts": int(r["total_attempts"]),
+            "total_correct": int(r["total_correct"]),
+            "total_wrong": int(r["total_wrong"]),
+            "needs_remediation": bool(r["needs_remediation"]),
+            "last_result": r["last_result"],
+            "last_answered_at": r["last_answered_at"],
+            "mastered_at": r["mastered_at"],
+            "is_bookmarked": bool(r["is_bookmarked"]),
+            "bookmarked_at": r["bookmarked_at"],
+        }
+
+    exam_rows = conn.execute(
+        """
+        SELECT id, total_questions, correct_count, unanswered_count,
+               pass_threshold, score_pct, passed, elapsed_seconds,
+               timed_out, completed_at
+        FROM mock_exam_history
+        ORDER BY id DESC
+        LIMIT 50
+        """
+    ).fetchall()
+    exam_history = [
+        {
+            "id": int(r["id"]),
+            "total_questions": int(r["total_questions"]),
+            "correct_count": int(r["correct_count"]),
+            "unanswered_count": int(r["unanswered_count"]),
+            "pass_threshold": int(r["pass_threshold"]),
+            "score_pct": float(r["score_pct"]),
+            "passed": bool(r["passed"]),
+            "elapsed_seconds": int(r["elapsed_seconds"]),
+            "timed_out": bool(r["timed_out"]),
+            "completed_at": r["completed_at"],
+        }
+        for r in exam_rows
+    ]
+
+    return {
+        "app": "sachkunde-nrw",
+        "version": 3,
+        "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "settings": get_settings(conn),
+        "progress": progress,
+        "exam_history": exam_history,
+    }
+
+
+def import_backup(conn: sqlite3.Connection, payload: Any) -> dict[str, Any]:
+    """Restore progress, bookmarks, settings, and mock exam history from a backup JSON payload."""
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid backup JSON format.")
+
+    incoming_progress = (
+        payload["progress"]
+        if payload.get("app") == "sachkunde-nrw" and isinstance(payload.get("progress"), dict)
+        else payload
+    )
+    if not isinstance(incoming_progress, dict):
+        raise ValueError("Invalid backup JSON format.")
+
+    valid_ids = {
+        int(row["id"]) for row in conn.execute("SELECT id FROM questions").fetchall()
+    }
+
+    if isinstance(payload.get("settings"), dict):
+        safe_settings = {
+            k: v for k, v in payload["settings"].items() if k in DEFAULT_SETTINGS
+        }
+        try:
+            update_settings(conn, safe_settings)
+        except ValueError:
+            pass
+
+    mastery_target = get_settings(conn)["mastery_target"]
+
+    with conn:
+        # Reset existing progress rows first so restored state is exact
+        conn.execute(
+            """
+            UPDATE question_progress
+            SET consecutive_correct = 0,
+                total_attempts = 0,
+                total_correct = 0,
+                total_wrong = 0,
+                needs_remediation = 0,
+                last_result = NULL,
+                last_answered_at = NULL,
+                mastered_at = NULL,
+                is_bookmarked = 0,
+                bookmarked_at = NULL
+            """
+        )
+        conn.execute("DELETE FROM attempt_history")
+
+        restored_count = 0
+        for raw_key, val in incoming_progress.items():
+            try:
+                qid = int(raw_key)
+            except (TypeError, ValueError):
+                continue
+            if qid not in valid_ids or not isinstance(val, dict):
+                continue
+            streak = max(0, int(val.get("consecutive_correct", 0) or 0))
+            needs_rem = 0 if streak >= mastery_target else (1 if val.get("needs_remediation") else 0)
+            conn.execute(
+                """
+                UPDATE question_progress
+                SET consecutive_correct = ?,
+                    total_attempts = ?,
+                    total_correct = ?,
+                    total_wrong = ?,
+                    needs_remediation = ?,
+                    last_result = ?,
+                    last_answered_at = ?,
+                    mastered_at = ?,
+                    is_bookmarked = ?,
+                    bookmarked_at = ?
+                WHERE question_id = ?
+                """,
+                (
+                    streak,
+                    max(0, int(val.get("total_attempts", 0) or 0)),
+                    max(0, int(val.get("total_correct", 0) or 0)),
+                    max(0, int(val.get("total_wrong", 0) or 0)),
+                    needs_rem,
+                    val.get("last_result") if val.get("last_result") in ("correct", "wrong") else None,
+                    val.get("last_answered_at"),
+                    val.get("mastered_at"),
+                    1 if val.get("is_bookmarked") else 0,
+                    val.get("bookmarked_at"),
+                    qid,
+                ),
+            )
+            restored_count += 1
+
+        if isinstance(payload.get("exam_history"), list):
+            conn.execute("DELETE FROM mock_exam_history")
+            # Insert oldest first so newest gets highest autoincrement id
+            for item in reversed(payload["exam_history"][:50]):
+                if not isinstance(item, dict):
+                    continue
+                total_q = max(1, int(item.get("total_questions", 30) or 30))
+                correct_c = max(0, int(item.get("correct_count", 0) or 0))
+                unans_c = max(0, int(item.get("unanswered_count", 0) or 0))
+                pass_t = max(1, int(item.get("pass_threshold", 24) or 24))
+                score_p = float(item.get("score_pct", 0.0) or 0.0)
+                conn.execute(
+                    """
+                    INSERT INTO mock_exam_history (
+                        total_questions, correct_count, unanswered_count,
+                        pass_threshold, score_pct, passed, elapsed_seconds,
+                        timed_out, completed_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        total_q,
+                        correct_c,
+                        unans_c,
+                        pass_t,
+                        score_p,
+                        1 if item.get("passed") else 0,
+                        max(0, int(item.get("elapsed_seconds", 0) or 0)),
+                        1 if item.get("timed_out") else 0,
+                        str(item.get("completed_at") or ""),
+                    ),
+                )
+
+    return {"ok": True, "restored_questions": restored_count}

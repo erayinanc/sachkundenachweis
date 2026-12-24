@@ -233,6 +233,7 @@ def test_settings_dynamic_mastery_and_reset_options(client):
         "mastery_target": 2,
         "show_german": True,
         "shuffle_options": True,
+        "ui_language": "de",
         "exam_question_count": 30,
         "exam_duration_minutes": 20,
     }
@@ -242,6 +243,7 @@ def test_settings_dynamic_mastery_and_reset_options(client):
     assert client.post("/api/settings", json={"mastery_target": 6}).status_code == 400
     assert client.post("/api/settings", json={"show_german": "yes"}).status_code == 400
     assert client.post("/api/settings", json={"shuffle_options": "yes"}).status_code == 400
+    assert client.post("/api/settings", json={"ui_language": "fr"}).status_code == 400
 
     # Answer Q6 correctly twice -> mastered at default target=2
     for _ in range(2):
@@ -256,6 +258,7 @@ def test_settings_dynamic_mastery_and_reset_options(client):
             "mastery_target": 3,
             "show_german": False,
             "shuffle_options": False,
+            "ui_language": "en",
             "exam_question_count": 10,
             "exam_duration_minutes": 15,
         },
@@ -263,6 +266,7 @@ def test_settings_dynamic_mastery_and_reset_options(client):
     assert updated["mastery_target"] == 3
     assert updated["show_german"] is False
     assert updated["shuffle_options"] is False
+    assert updated["ui_language"] == "en"
 
     dash = client.get("/api/dashboard").get_json()["overall"]
     assert dash["mastery_target"] == 3
@@ -296,3 +300,41 @@ def test_settings_dynamic_mastery_and_reset_options(client):
     assert client.get("/api/exam/history").get_json()["total_exams"] == 1
     # Settings persist across progress reset
     assert client.get("/api/settings").get_json()["mastery_target"] == 3
+
+
+def test_backup_export_and_import_roundtrip(client):
+    # Create some progress, a bookmark, a setting, and an exam history entry
+    client.post("/api/settings", json={"ui_language": "de", "mastery_target": 3})
+    client.post("/api/study/answer", json={"question_id": 6, "selected": ["C"]})
+    client.post("/api/bookmarks/6", json={"bookmarked": True})
+    exam = client.get("/api/exam/start?count=5").get_json()
+    client.post(
+        "/api/exam/grade",
+        json={"question_ids": [q["id"] for q in exam["questions"]], "answers": {}},
+    )
+
+    exported = client.get("/api/backup/export").get_json()
+    assert exported["app"] == "sachkunde-nrw"
+    assert exported["version"] == 3
+    assert exported["settings"]["ui_language"] == "de"
+    assert exported["settings"]["mastery_target"] == 3
+    assert "6" in exported["progress"]
+    assert exported["progress"]["6"]["is_bookmarked"] is True
+    assert len(exported["exam_history"]) == 1
+
+    # Wipe everything and reset settings to defaults
+    client.post("/api/progress/reset", json={"clear_bookmarks": True, "clear_exam_history": True})
+    client.post("/api/settings", json={"ui_language": "en", "mastery_target": 2})
+    assert client.get("/api/dashboard").get_json()["overall"]["total_attempts"] == 0
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 0
+
+    # Import backup and verify full restoration
+    imp = client.post("/api/backup/import", json=exported)
+    assert imp.status_code == 200
+    imp_data = imp.get_json()
+    assert imp_data["ok"] is True
+    assert imp_data["settings"]["ui_language"] == "de"
+    assert imp_data["settings"]["mastery_target"] == 3
+    assert imp_data["dashboard"]["overall"]["total_attempts"] == 1
+    assert imp_data["dashboard"]["overall"]["bookmarked_count"] == 1
+    assert client.get("/api/exam/history").get_json()["total_exams"] == 1

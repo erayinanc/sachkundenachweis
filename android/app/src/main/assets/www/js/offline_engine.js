@@ -9,6 +9,7 @@
     mastery_target: 2,
     show_german: true,
     shuffle_options: true,
+    ui_language: "de",
     exam_question_count: 30,
     exam_duration_minutes: 20,
   };
@@ -72,6 +73,9 @@
           if (typeof parsed.shuffle_options === "boolean") {
             out.shuffle_options = parsed.shuffle_options;
           }
+          if (parsed.ui_language === "de" || parsed.ui_language === "en") {
+            out.ui_language = parsed.ui_language;
+          }
           if (Number.isInteger(parsed.exam_question_count)) {
             out.exam_question_count = Math.max(5, Math.min(197, parsed.exam_question_count));
           }
@@ -113,6 +117,12 @@
         throw new Error("shuffle_options must be a boolean.");
       }
       current.shuffle_options = updates.shuffle_options;
+    }
+    if ("ui_language" in updates) {
+      if (updates.ui_language !== "en" && updates.ui_language !== "de") {
+        throw new Error("ui_language must be 'en' or 'de'.");
+      }
+      current.ui_language = updates.ui_language;
     }
     if ("exam_question_count" in updates) {
       const val = updates.exam_question_count;
