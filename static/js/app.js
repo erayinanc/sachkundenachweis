@@ -1508,7 +1508,7 @@
     // Settings, Info & Reset views
     $("btn-lang-toggle").addEventListener("click", toggleLanguage);
     $("btn-open-info").addEventListener("click", () => switchView("info"));
-    $("btn-info-back-dash").addEventListener("click", () => switchView("dashboard"));
+    $("btn-info-back-dash").addEventListener("click", () => switchView("settings"));
     $("btn-open-settings").addEventListener("click", () => switchView("settings"));
     $("btn-settings-back-dash").addEventListener("click", () => switchView("dashboard"));
     $("setting-ui-language").addEventListener("change", (e) => {

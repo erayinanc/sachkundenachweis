@@ -54,13 +54,6 @@
         <button class="theme-toggle-btn" id="btn-theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light theme">
           <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
         </button>
-        <button class="theme-toggle-btn" id="btn-open-info" type="button" aria-label="Info" title="Info">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-        </button>
         <button class="theme-toggle-btn" id="btn-open-settings" type="button" aria-label="Settings" title="Settings &amp; Reset">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
@@ -575,6 +568,7 @@
               </p>
             </div>
             <select id="setting-exam-duration" class="setting-select" aria-label="Mock exam time limit">
+              <option value="5">5 min</option>
               <option value="10">10 min</option>
               <option value="15">15 min</option>
               <option value="20" selected>20 min (Default)</option>
@@ -650,6 +644,26 @@
         </div>
       </div>
 
+      <div class="card">
+        <div class="card-header-row">
+          <h2 class="section-title" data-i18n="info_title">About Sachkundenachweis Üben</h2>
+          <span class="muted-text">v1.0.3</span>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title" data-i18n="info_disclaimer_title">Legal Notice &amp; Source</div>
+              <p class="setting-desc" data-i18n="info_subtitle">
+                Offline study app for the NRW dog owner exam (§ 11 LHundG NRW).
+              </p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-open-info" data-i18n="btn_open_info_settings" type="button">
+              App Info &amp; Sources
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="card danger-card">
         <div class="card-header-row">
           <h2 class="section-title" data-i18n="settings_reset_title">Reset Study Progress</h2>
@@ -686,15 +700,15 @@
             Offline study app for the NRW dog owner exam (§ 11 LHundG NRW).
           </p>
         </div>
-        <button class="btn btn-ghost btn-sm" id="btn-info-back-dash" data-i18n="btn_back_dash" type="button">
-          ← Dashboard
+        <button class="btn btn-ghost btn-sm" id="btn-info-back-dash" data-i18n="btn_back_settings" type="button">
+          ← Settings
         </button>
       </div>
 
       <div class="card">
         <div class="card-header-row">
           <h2 class="section-title" data-i18n="info_about_title">App Overview</h2>
-          <span class="muted-text">v1.0.2</span>
+          <span class="muted-text">v1.0.3</span>
         </div>
         <p class="setting-desc" data-i18n="info_about_body" style="font-size: 0.92rem; color: var(--text-secondary);">
           Includes all 197 official multiple-choice questions across 20 exam topics plus all 7 dog-expression illustrations in German and English — 100% offline, ad-free, and requiring zero permissions.
@@ -719,6 +733,11 @@
         <p class="setting-desc" data-i18n="info_disclaimer_body" style="font-size: 0.92rem; color: var(--text-secondary);">
           Independent study app — not affiliated with any government authority or veterinary association.
         </p>
+        <ul style="margin: 0.65rem 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.88rem;">
+          <li><strong>Landeshundegesetz NRW (§ 11 LHundG NRW):</strong> <a href="https://recht.nrw.de" target="_blank" rel="noopener noreferrer" style="color: var(--teal);">https://recht.nrw.de</a></li>
+          <li><strong>Tierärztekammer Nordrhein:</strong> <a href="https://www.tieraerztekammer-nordrhein.de" target="_blank" rel="noopener noreferrer" style="color: var(--teal);">https://www.tieraerztekammer-nordrhein.de</a></li>
+          <li><strong>Tierärztekammer Westfalen-Lippe:</strong> <a href="https://www.tieraerztekammer-wl.de" target="_blank" rel="noopener noreferrer" style="color: var(--teal);">https://www.tieraerztekammer-wl.de</a></li>
+        </ul>
       </div>
 
       <div class="card">
