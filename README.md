@@ -36,7 +36,7 @@ Eine eigenständige Android-App liegt in `android/` (Kotlin-WebView mit allen 19
 - **Mehrfachauswahl wie in der echten Prüfung:** 1, 2, 3 oder alle 4 Antworten können richtig sein (exakte Übereinstimmung erforderlich). Nach dem Prüfen werden richtige, fehlende und falsche Antworten sofort farblich markiert.
 - **Konfigurierbares Meisterschaftsziel (Standard: 2× in Folge):** Wähle in den Einstellungen `1×` bis `5×` richtige Antworten hintereinander. Ein Fehler setzt die Serie zurück und merkt sich dauerhaft die Fehleranzahl.
 - **Lernmodus & Fehlerfragen-Training:** Priorisiert falsch beantwortete Fragen mit kurzer Abkühlphase, zeigt an, wie oft du eine Frage falsch hattest, und bietet gezieltes **Fehlerfragen üben**.
-- **Probeprüfung (Standard: 30 Fragen · 20 Min.) & Prüfungsverlauf:** Zeitgesteuerte Prüfungssimulation mit 80-%-Bestehensgrenze (Anzahl Fragen und Zeitlimit in den Einstellungen anpassbar), ohne deine Lernserien zu verändern.
+- **Probeprüfung (Standard: 30 Fragen · 20 Min. · 20/30 zum Bestehen) & Verlauf der letzten 10 Prüfungen:** Zeitgesteuerte Prüfungssimulation mit einstellbarer Fragenanzahl, Zeitlimit (ab 5 Min.) und Bestehensgrenze (Standard: 67 % = 20/30), ohne deine Lernserien zu verändern.
 - **Themengebiete & Schnellsuche:** Klicke eines der 20 Themengebiete an, um gezielt zu üben, oder durchsuche alle 197 Fragen nach deutschen Begriffen, englischen Begriffen oder `#Nummer`.
 - **Backup & Wiederherstellung als `.json`-Datei:** Speichere deinen kompletten Lernfortschritt, gemerkte Fragen, Prüfungsverlauf und Einstellungen direkt als `.json`-Datei auf deinem Gerät (Android-Dateiauswahl ohne Extra-Berechtigungen oder Desktop-Download) — portabel zwischen Desktop und Android!
 - **Dunkles & Helles Design** sowie **Fortschritt zurücksetzen** direkt auf der Einstellungsseite.
@@ -53,7 +53,8 @@ A lightweight, offline-first Python web application and standalone Android `.apk
 
 ### 1-Click Start on Windows
 
-Double-click **[Start Sachkunde NRW.bat](Start%20Sachkunde%20NRW.bat)** in this folder.
+- **No Python Required (Portable `.exe`):** Download **`Sachkundenachweis-Ueben.exe`** directly from **[GitHub Releases](https://github.com/erayinanc/sachkundenachweis/releases)** and double-click to run. Progress persists automatically in `%APPDATA%\SachkundenachweisUeben\sachkunde.db`.
+- **From Source:** Double-click **[Start Sachkunde NRW.bat](Start%20Sachkunde%20NRW.bat)** in this folder.
 
 What it does automatically:
 1. Uses the local virtual environment (`.venv`) — or creates it and installs `requirements.txt` automatically on a fresh machine.
@@ -92,7 +93,7 @@ If you ever update `data/questions.json`, `static/css/styles.css`, `static/js/i1
 - **Configurable Mastery Target (Default: 2× in a Row)**: Choose `1×`–`5×` consecutive correct answers in Settings. Any mistake resets its streak to `0` while permanently tracking your lifetime miss count.
 - **Smart Study & Failed Remediation**: Randomizes unmastered questions while prioritizing failed questions (with a short cooldown so they return naturally until cleared). Previously missed questions show a clear warning banner telling you **how many times** you missed them.
 - **Failed Questions Review & Drill**: View *Needs Retry* vs. *All Previously Missed*, inspect bilingual answers inline, or launch a focused **Drill Failed Questions** session.
-- **Mock Exam Mode (Default: 30 Q · 20 min) & Score History**: Timed random exam simulation with configurable question count and time limit, clickable navigator, 80% pass mark, full bilingual results review, and persistent score history (without altering your Smart Study streaks).
+- **Mock Exam Mode (Default: 30 Q · 20 min · 20/30 Pass Mark) & Last-10 History**: Timed random exam simulation with configurable question count, time limit (from 5 min), and passing grade (default 67% = 20/30), clickable navigator, full bilingual results review, and persistent history of your last 10 exams (without altering your Smart Study streaks).
 - **Practice by Topic & Quick Search**: Click any of the 20 exam topic cards on the Dashboard to drill that topic specifically, or use Quick Search to look up any of the 197 questions by German keyword, English keyword, or `#ID`.
 - **Dark & Light Theme**: Instant theme toggle in the top bar (defaults to your OS theme, persists automatically, and syncs Android status/navigation bars).
 - **Settings & Reset Page**: Configure language, mastery target, secondary translations, option shuffling, mock exam defaults, `.json` file backup/restore, and reset study progress cleanly to practice all 197 questions again.
