@@ -16,3 +16,5 @@ play-keystore/
 *.keystore
 !android/app/debug.keystore
 dist/
+build/
+*.spec

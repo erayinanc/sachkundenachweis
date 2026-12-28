@@ -9,7 +9,8 @@ Eine schlanke, vollständig offline nutzbare Lern-App (Desktop-Web-App & eigenst
 ## Deutsch
 
 ### 1-Klick-Start unter Windows
-Doppelklicke einfach auf **[Start Sachkunde NRW.bat](Start%20Sachkunde%20NRW.bat)** in diesem Ordner.
+- **Ohne Python (Portable `.exe`):** Lade **`Sachkundenachweis-Ueben.exe`** direkt von den **[GitHub Releases](https://github.com/erayinanc/sachkundenachweis/releases)** herunter und starte die Datei per Doppelklick. Dein Fortschritt wird automatisch unter `%APPDATA%\SachkundenachweisUeben\sachkunde.db` gespeichert.
+- **Aus dem Quellcode:** Doppelklicke einfach auf **[Start Sachkunde NRW.bat](Start%20Sachkunde%20NRW.bat)** in diesem Ordner.
 
 Was automatisch passiert:
 1. Nutzt die lokale Python-Umgebung (`.venv`) — oder legt sie auf einem neuen PC automatisch an und installiert `requirements.txt`.

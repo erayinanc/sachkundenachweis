@@ -5,9 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from flask import Flask, g
 
-from .db import DEFAULT_DB_PATH, DEFAULT_QUESTIONS_PATH, get_connection, init_db
+from .db import BASE_DIR, DEFAULT_DB_PATH, DEFAULT_QUESTIONS_PATH, get_connection, init_db
 
-BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_IMAGES_DIR = BASE_DIR / "static" / "images"
 
 

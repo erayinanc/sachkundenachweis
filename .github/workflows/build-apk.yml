@@ -109,4 +109,62 @@ jobs:
 
             #### Installation auf Android
             Lade **`sachkunde-nrw.apk`** direkt auf dein Android-Smartphone herunter und tippe darauf zum Installieren (keine Berechtigungen nötig).
+
+            #### Windows (ohne Python-Installation)
+            Lade **`Sachkundenachweis-Ueben.exe`** herunter und starte die Datei per Doppelklick.
           files: dist/sachkunde-nrw.apk
+
+  build-windows-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Flask & PyInstaller
+        run: python -m pip install --upgrade pip flask pyinstaller
+
+      - name: Build portable Windows .exe
+        run: python scripts/build_windows_exe.py
+
+      - name: Smoke-test Sachkundenachweis-Ueben.exe
+        shell: pwsh
+        run: |
+          $exe = Join-Path (Get-Location) "dist\Sachkundenachweis-Ueben.exe"
+          if (-not (Test-Path $exe)) { throw "Missing $exe" }
+          $proc = Start-Process -FilePath $exe -ArgumentList "--no-browser --port 5059" -PassThru -WindowStyle Hidden
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep -Milliseconds 500
+              try {
+                $resp = Invoke-RestMethod -Uri "http://127.0.0.1:5059/api/dashboard" -TimeoutSec 2
+                if ($resp.overall.total_questions -eq 197 -and $resp.images_status.all_present -eq $true) {
+                  $ok = $true
+                  break
+                }
+              } catch {}
+            }
+            if (-not $ok) { throw "Smoke test failed: executable did not serve 197 questions + 7 images." }
+            Write-Host "Smoke test PASSED: 197 questions & 7/7 illustrations served by portable .exe!"
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sachkundenachweis-ueben-windows-exe
+          path: dist/Sachkundenachweis-Ueben.exe
+          retention-days: 90
+
+      - name: Attach Windows EXE to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Sachkundenachweis-Ueben.exe

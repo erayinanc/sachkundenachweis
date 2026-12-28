@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import sys
 from pathlib import Path
 from typing import Any
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_DB_PATH = BASE_DIR / "data" / "sachkunde.db"
+if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+    BASE_DIR = Path(sys._MEIPASS)
+    _USER_DATA_DIR = (
+        Path(os.environ["APPDATA"]) / "SachkundenachweisUeben"
+        if os.environ.get("APPDATA")
+        else Path.home() / ".sachkundenachweis_ueben"
+    )
+    DEFAULT_DB_PATH = _USER_DATA_DIR / "sachkunde.db"
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    DEFAULT_DB_PATH = BASE_DIR / "data" / "sachkunde.db"
+
 DEFAULT_QUESTIONS_PATH = BASE_DIR / "data" / "questions.json"
 
 SCHEMA_SQL = """
