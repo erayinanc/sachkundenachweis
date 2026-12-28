@@ -35,7 +35,6 @@ from .engine import (
     select_next_question,
     toggle_bookmark,
 )
-from .pdf_extractor import extract_question_images
 
 bp = Blueprint("main", __name__)
 
@@ -47,6 +46,13 @@ def index() -> str:
 
 @bp.get("/images/<path:filename>")
 def serve_question_image(filename: str):
+    try:
+        from .pdf_extractor import extract_question_images
+    except ImportError:
+        return jsonify(
+            {"error": "PDF extraction is not included in the portable build (all 7 illustrations are already bundled)."}
+        ), 501
+
     images_dir: Path = current_app.config["IMAGES_DIR"]
     return send_from_directory(str(images_dir), filename)
 
@@ -152,6 +158,13 @@ def api_import_pdf():
 
     if not uploaded.filename.lower().endswith(".pdf"):
         return jsonify({"error": "File must be a .pdf document."}), 400
+
+    try:
+        from .pdf_extractor import extract_question_images
+    except ImportError:
+        return jsonify(
+            {"error": "PDF extraction is not included in the portable build (all 7 illustrations are already bundled)."}
+        ), 501
 
     images_dir: Path = current_app.config["IMAGES_DIR"]
     with tempfile.TemporaryDirectory() as tmpdir:
