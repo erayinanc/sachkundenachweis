@@ -5,9 +5,10 @@ Repository context and working rules for AI coding agents picking up this projec
 ## Project Overview
 Offline-first study app for the **NRW Sachkundenachweis (§ 11 LHundG NRW)** dog owner exam, covering all **197 official bilingual (DE + EN) multiple-choice questions** across **20 categories** and **7 dog-expression illustrations**. Defaults to **German (`de`)** with live switching to **English (`en`)**.
 
-Ships in two synchronized forms from one repo:
+Ships in three synchronized forms from one repo:
 1. **Desktop Web App (Python / Flask / SQLite)**: Runs locally via `app.py` or 1-click Windows launcher `Start Sachkunde NRW.bat` (`http://127.0.0.1:5050`), storing progress and settings in `data/sachkunde.db`.
-2. **Offline Android App (Kotlin WebView `.apk` + Google Play `.aab`)**: Standalone app under `android/` (`applicationId = "com.sachkundenachweis.ueben"`, app name `Sachkundenachweis Üben`, zero permissions) with a full JS port of the study engine (`offline_engine.js`) using `localStorage`, built automatically by GitHub Actions on push/tags.
+2. **Portable Windows Executable (`Sachkundenachweis-Ueben.exe`)**: Single-file PyInstaller build (`scripts/build_windows_exe.py`, icon `store-assets/icon.ico`, excluding PyMuPDF), storing progress safely in `%APPDATA%\SachkundenachweisUeben\sachkunde.db`. Built & smoke-tested automatically on `windows-latest` in GitHub Actions.
+3. **Offline Android App (Kotlin WebView `.apk` + Google Play `.aab`)**: Standalone app under `android/` (`applicationId = "com.sachkundenachweis.ueben"`, app name `Sachkundenachweis Üben`, `compileSdk`/`targetSdk = 36`, AGP `8.9.1`, zero permissions) with a full JS port of the study engine (`offline_engine.js`) using `localStorage`, built automatically by GitHub Actions on push/tags.
 
 ## Repository Map
 - `app.py` — Flask entrypoint (`--port`, `--host`, `--no-browser`, smart already-running detection).
@@ -23,14 +24,15 @@ Ships in two synchronized forms from one repo:
 - `static/images/q*.png` — 7 Category 1 dog illustrations (`q6`, `q16`, `q26`, `q46`, `q56`, `q65`, `q75`).
 - `android/`
   - `app/build.gradle.kts` — Android `applicationId = "com.sachkundenachweis.ueben"`, `versionCode` & `versionName`, wired to deterministic `app/debug.keystore` (for direct APK sideloads) and optional release signing via `keystore.properties` or CI env vars (`UPLOAD_KEYSTORE_*`) for Google Play `.aab`.
-  - `app/src/main/java/de/sachkunde/nrw/MainActivity.kt` — Edge-to-edge WebView shell (`WebViewAssetLoader`, `WebChromeClient`, `AndroidTheme.setDark`, `AndroidBackup.saveToFile`/`loadFromFile` via zero-permission SAF `CreateDocument`/`OpenDocument`, and back-button bridge).
+  - `app/src/main/java/de/sachkunde/nrw/MainActivity.kt` — Edge-to-edge WebView shell (`WebViewAssetLoader`, `WebChromeClient`, `AndroidTheme.setDark`, `AndroidBackup.saveToFile`/`loadFromFile` via zero-permission SAF `CreateDocument`/`OpenDocument`, whitelisted external official source links via `ACTION_VIEW`, and back-button bridge).
   - `app/src/main/assets/www/` — Bundled Android web UI (`index.html`, `js/app.js`, `js/offline_engine.js`, plus synced `js/i18n.js`, `css/styles.css`, `data/questions.json`, `images/q*.png`).
 - `scripts/sync_android_assets.py` — Copies `data/questions.json`, `static/css/styles.css`, `static/js/i18n.js`, and the 7 `q*.png` files into `android/app/src/main/assets/www/` (10 synced assets).
+- `scripts/build_windows_exe.py` — Builds single-file portable `dist/Sachkundenachweis-Ueben.exe` via PyInstaller (bundles `templates/`, `static/`, `data/questions.json`, `store-assets/icon.ico`; excludes `pymupdf`/`pytest`).
 - `docs/privacy.html`, `docs/terms.html`, `PRIVACY.md` — Hosted GitHub Pages Privacy Policy & Terms of Service (`https://erayinanc.github.io/sachkundenachweis/{privacy,terms}.html`).
-- `store-assets/` — Google Play Store `icon-512.png`, `feature-graphic-1024x500.png`, and `play-store-listing.md`.
+- `store-assets/` — Google Play Store `icon-512.png`, `icon.ico`, `feature-graphic-1024x500.png`, and `play-store-listing.md`.
 - `play-keystore/` — **Gitignored local private Google Play upload keystore** (`sachkunde-upload.p12` + `GITHUB_SECRETS_READY.txt`). Never commit or delete.
 - `tests/` — `pytest` suite (`test_data_integrity.py`, `test_engine.py`, `test_api.py`, `test_android_assets.py`).
-- `.github/workflows/build-apk.yml` — Builds `sachkunde-nrw.apk` (attached to GitHub Releases on `v*` tags) and (when GitHub Secrets `UPLOAD_KEYSTORE_*` are configured) signed `sachkundenachweis-ueben-release.aab` (uploaded strictly as a GitHub Actions artifact for Play Console).
+- `.github/workflows/build-apk.yml` — Workflow **`Build Release (Android + Windows)`**: builds `sachkunde-nrw.apk` + portable `Sachkundenachweis-Ueben.exe` (both attached to GitHub Releases on `v*` tags) and signed `sachkundenachweis-ueben-release.aab` (uploaded strictly as a GitHub Actions artifact for Play Console).
 
 ## Common Commands (Windows PowerShell)
 ```powershell
@@ -42,6 +44,10 @@ Ships in two synchronized forms from one repo:
 
 # Run local desktop server without opening a browser
 .\.venv\Scripts\python.exe app.py --no-browser --port 5050
+
+# GitHub CLI (installed at full path, authenticated as erayinanc)
+& "C:\Program Files\GitHub CLI\gh.exe" pr create --head <branch> --base main
+& "C:\Program Files\GitHub CLI\gh.exe" pr merge <num> --merge --delete-branch
 ```
 
 ## Critical Invariants & Pitfalls
