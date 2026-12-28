@@ -831,7 +831,7 @@
       total_exams: history.length,
       passed_count: passedCount,
       best_score_pct: bestPct,
-      items: history.slice(0, 20),
+      items: history.slice(0, 10),
     };
   }
 

@@ -1,6 +1,7 @@
 package de.sachkunde.nrw
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.ViewGroup
@@ -180,8 +181,24 @@ class MainActivity : AppCompatActivity() {
                     view: WebView,
                     request: WebResourceRequest,
                 ): Boolean {
-                    // Keep navigation strictly inside the bundled offline app assets.
-                    return request.url.host != WebViewAssetLoader.DEFAULT_DOMAIN
+                    val host = request.url.host ?: return true
+                    if (host == WebViewAssetLoader.DEFAULT_DOMAIN) {
+                        return false
+                    }
+                    val allowedExternalHosts = setOf(
+                        "recht.nrw.de",
+                        "www.tieraerztekammer-nordrhein.de",
+                        "www.tieraerztekammer-wl.de",
+                        "erayinanc.github.io",
+                    )
+                    if (request.url.scheme == "https" && host in allowedExternalHosts) {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                        } catch (_err: Exception) {
+                            // No browser available
+                        }
+                    }
+                    return true
                 }
             }
         }

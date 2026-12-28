@@ -822,7 +822,7 @@ def grade_mock_exam(
 
 def get_mock_exam_history(
     conn: sqlite3.Connection,
-    limit: int = 20,
+    limit: int = 10,
 ) -> dict[str, Any]:
     """Return recent mock exam scores and summary metrics."""
     rows = conn.execute(
