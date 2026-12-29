@@ -16,7 +16,6 @@ PICTURE_QUESTION_IDS: tuple[int, ...] = (6, 16, 26, 46, 56, 65, 75)
 
 MOCK_EXAM_QUESTION_COUNT = 30
 MOCK_EXAM_DURATION_SECONDS = 20 * 60  # 20 minutes
-MOCK_EXAM_PASS_RATIO = 0.8  # 24 / 30 (80%)
 
 WEIGHT_FAILED = 4
 WEIGHT_IN_PROGRESS = 2
@@ -782,15 +781,19 @@ def grade_mock_exam(
     passed = correct_count >= pass_threshold
     safe_elapsed = max(0, int(elapsed_seconds))
     now = _utc_now_iso()
+    details_json = json.dumps(
+        [{"id": it["question"]["id"], "selected": it["selected"]} for it in items],
+        ensure_ascii=False,
+    )
 
     with conn:
-        conn.execute(
+        cur = conn.execute(
             """
             INSERT INTO mock_exam_history (
                 total_questions, correct_count, unanswered_count, pass_threshold,
-                score_pct, passed, elapsed_seconds, timed_out, completed_at
+                score_pct, passed, elapsed_seconds, timed_out, completed_at, details_json
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 total,
@@ -802,10 +805,13 @@ def grade_mock_exam(
                 safe_elapsed,
                 1 if timed_out else 0,
                 now,
+                details_json,
             ),
         )
+        exam_id = int(cur.lastrowid) if cur.lastrowid is not None else None
 
     return {
+        "id": exam_id,
         "total_questions": total,
         "correct_count": correct_count,
         "wrong_count": wrong_count,
@@ -828,7 +834,7 @@ def get_mock_exam_history(
     rows = conn.execute(
         """
         SELECT id, total_questions, correct_count, unanswered_count, pass_threshold,
-               score_pct, passed, elapsed_seconds, timed_out, completed_at
+               score_pct, passed, elapsed_seconds, timed_out, completed_at, details_json
         FROM mock_exam_history
         ORDER BY id DESC
         LIMIT ?
@@ -861,9 +867,107 @@ def get_mock_exam_history(
                 "elapsed_seconds": int(r["elapsed_seconds"]),
                 "timed_out": bool(r["timed_out"]),
                 "completed_at": r["completed_at"],
+                "has_details": bool(r["details_json"]),
             }
             for r in rows
         ],
+    }
+
+
+def get_mock_exam_detail(
+    conn: sqlite3.Connection,
+    images_dir: Path,
+    exam_id: int,
+) -> dict[str, Any]:
+    """Reconstruct the full question-by-question review for a saved mock exam."""
+    row = conn.execute(
+        """
+        SELECT id, total_questions, correct_count, unanswered_count, pass_threshold,
+               score_pct, passed, elapsed_seconds, timed_out, completed_at, details_json
+        FROM mock_exam_history
+        WHERE id = ?
+        """,
+        (int(exam_id),),
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"Mock exam {exam_id} not found")
+
+    raw_details = row["details_json"]
+    if not raw_details:
+        raise ValueError("Detailed answers were not saved for this older exam.")
+
+    try:
+        entries = json.loads(raw_details)
+    except ValueError as exc:
+        raise ValueError("Stored exam details are corrupted.") from exc
+
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("Detailed answers were not saved for this exam.")
+
+    qids = [int(e["id"]) for e in entries if isinstance(e, dict) and "id" in e]
+    if not qids:
+        raise ValueError("Detailed answers were not saved for this exam.")
+
+    placeholders = ",".join("?" for _ in qids)
+    q_rows = conn.execute(
+        f"""
+        SELECT q.id, q.category_num, q.category_name, q.question_text, q.question_text_de,
+               q.options_json, q.options_de_json, q.correct_answers_json, q.image_filename,
+               p.is_bookmarked
+        FROM questions q
+        JOIN question_progress p ON q.id = p.question_id
+        WHERE q.id IN ({placeholders})
+        """,
+        qids,
+    ).fetchall()
+    by_id = {int(r["id"]): r for r in q_rows}
+
+    items: list[dict[str, Any]] = []
+    for entry in entries:
+        if not isinstance(entry, dict) or "id" not in entry:
+            continue
+        qid = int(entry["id"])
+        q_row = by_id.get(qid)
+        if q_row is None:
+            continue
+        q_dict = _row_to_question_dict(q_row, images_dir, include_answers=True)
+        valid_keys = set(q_dict["options"].keys())
+        raw_sel = entry.get("selected") or []
+        selected = sorted(
+            {
+                str(opt).strip().upper()
+                for opt in raw_sel
+                if str(opt).strip().upper() in valid_keys
+            }
+        )
+        correct_answers = q_dict["correct_answers"]
+        is_unanswered = len(selected) == 0
+        is_correct = (not is_unanswered) and (selected == correct_answers)
+        items.append(
+            {
+                "question": q_dict,
+                "selected": selected,
+                "is_correct": is_correct,
+                "is_unanswered": is_unanswered,
+                "is_bookmarked": bool(q_row["is_bookmarked"]),
+            }
+        )
+
+    total = int(row["total_questions"])
+    correct_count = int(row["correct_count"])
+    return {
+        "id": int(row["id"]),
+        "total_questions": total,
+        "correct_count": correct_count,
+        "wrong_count": max(0, total - correct_count),
+        "unanswered_count": int(row["unanswered_count"]),
+        "pass_threshold": int(row["pass_threshold"]),
+        "score_pct": float(row["score_pct"]),
+        "passed": bool(row["passed"]),
+        "elapsed_seconds": int(row["elapsed_seconds"]),
+        "timed_out": bool(row["timed_out"]),
+        "completed_at": row["completed_at"],
+        "items": items,
     }
 
 

@@ -29,6 +29,7 @@ from .engine import (
     get_dashboard_stats,
     get_failed_questions,
     get_images_status,
+    get_mock_exam_detail,
     get_mock_exam_history,
     grade_mock_exam,
     search_questions,
@@ -46,13 +47,6 @@ def index() -> str:
 
 @bp.get("/images/<path:filename>")
 def serve_question_image(filename: str):
-    try:
-        from .pdf_extractor import extract_question_images
-    except ImportError:
-        return jsonify(
-            {"error": "PDF extraction is not included in the portable build (all 7 illustrations are already bundled)."}
-        ), 501
-
     images_dir: Path = current_app.config["IMAGES_DIR"]
     return send_from_directory(str(images_dir), filename)
 
@@ -228,6 +222,17 @@ def api_exam_grade():
 @bp.get("/api/exam/history")
 def api_exam_history():
     return jsonify(get_mock_exam_history(g.db))
+
+
+@bp.get("/api/exam/history/<int:exam_id>")
+def api_exam_history_detail(exam_id: int):
+    try:
+        detail = get_mock_exam_detail(g.db, current_app.config["IMAGES_DIR"], exam_id)
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(detail)
 
 
 @bp.get("/api/questions/search")
