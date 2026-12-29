@@ -145,6 +145,10 @@ jobs:
               try {
                 $resp = Invoke-RestMethod -Uri "http://127.0.0.1:5059/api/dashboard" -TimeoutSec 2
                 if ($resp.overall.total_questions -eq 197 -and $resp.images_status.all_present -eq $true) {
+                  $imgResp = Invoke-WebRequest -Uri "http://127.0.0.1:5059/images/q6.png" -TimeoutSec 2
+                  $bytes = [byte[]]$imgResp.Content
+                  $isPng = ($imgResp.StatusCode -eq 200) -and ($bytes.Length -gt 8) -and ($bytes[0] -eq 0x89) -and ($bytes[1] -eq 0x50) -and ($bytes[2] -eq 0x4E) -and ($bytes[3] -eq 0x47)
+                  if (-not $isPng) { throw "Image endpoint /images/q6.png did not return a valid PNG." }
                   $ok = $true
                   break
                 }

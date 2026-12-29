@@ -155,6 +155,14 @@
         return true;
       }
     }
+    if (state.view === "info") {
+      switchView("settings");
+      return true;
+    }
+    if (state.view === "exam" && !examState.active && examState.results) {
+      showExamOverview();
+      return true;
+    }
     if (state.view !== "dashboard") {
       switchView("dashboard");
       return true;
@@ -960,6 +968,12 @@
     }
   }
 
+  function showExamOverview() {
+    examState.results = null;
+    renderExamView();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
   function renderExamView() {
     const showIntro = !examState.active && !examState.results;
     $("exam-intro").classList.toggle("is-hidden", !showIntro);
@@ -986,7 +1000,8 @@
         passed: data.passed_count,
         best: data.best_score_pct,
       });
-      $("exam-history-list").innerHTML = data.items
+      const listEl = $("exam-history-list");
+      listEl.innerHTML = data.items
         .map((h) => {
           const badge = h.passed
             ? `<span class="badge-pass">${tr("exam_passed")}</span>`
@@ -995,19 +1010,45 @@
           const timeStr = h.timed_out
             ? `${formatTimeMMSS(h.elapsed_seconds)} (${state.settings.ui_language === "de" ? "Zeit abgelaufen" : "timeout"})`
             : formatTimeMMSS(h.elapsed_seconds);
-          return `
-            <div class="exam-history-row">
+          const inner = `
               <div class="exam-history-left">
                 ${badge}
                 <span class="exam-history-score">${h.correct_count} / ${h.total_questions} (${h.score_pct}%)</span>
               </div>
-              <span class="exam-history-meta">${timeStr} · ${escapeHtml(dt)}</span>
-            </div>
+              <div class="exam-history-right">
+                <span class="exam-history-meta">${timeStr} · ${escapeHtml(dt)}</span>
+                ${h.has_details ? `<span class="exam-history-arrow" aria-hidden="true">→</span>` : ""}
+              </div>
           `;
+          if (h.has_details) {
+            return `<button type="button" class="exam-history-row exam-history-row-clickable" data-exam-id="${h.id}" title="${escapeHtml(tr("exam_history_open_review"))}">${inner}</button>`;
+          }
+          return `<div class="exam-history-row">${inner}</div>`;
         })
         .join("");
+
+      listEl.querySelectorAll(".exam-history-row-clickable").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openExamHistoryDetail(Number(btn.dataset.examId));
+        });
+      });
     } catch (err) {
       console.error("Failed to load exam history:", err);
+    }
+  }
+
+  async function openExamHistoryDetail(examId) {
+    try {
+      const detail = await apiFetch(`/api/exam/history/${examId}`);
+      examState.active = false;
+      examState.optionOrders = {};
+      examState.reviewFilter = "all";
+      examState.results = detail;
+      renderExamView();
+      renderExamResults();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } catch (err) {
+      console.error("Failed to open exam review:", err);
     }
   }
 
@@ -1153,7 +1194,7 @@
 
     $("btn-exam-prev").disabled = examState.index === 0;
     $("btn-exam-next").textContent =
-      examState.index === total - 1 ? "Finish & Grade ✓" : "Next →";
+      examState.index === total - 1 ? tr("btn_exam_finish_tick") : tr("btn_exam_next");
 
     renderExamNavStrip();
   }
@@ -1177,9 +1218,11 @@
     if (!examState.active || examState.grading) return;
     const unanswered = examState.questions.length - countExamAnswered();
     if (!timedOut && unanswered > 0) {
-      const ok = window.confirm(
-        `You have ${pluralize(unanswered, "unanswered question")}. Submit and grade the exam now?`
-      );
+      const confirmMsg =
+        unanswered === 1
+          ? tr("exam_confirm_unanswered_one")
+          : tr("exam_confirm_unanswered_many", { count: unanswered });
+      const ok = window.confirm(confirmMsg);
       if (!ok) return;
     }
 
@@ -1225,14 +1268,20 @@
 
     const hero = $("exam-result-hero");
     hero.className = `exam-result-hero ${r.passed ? "is-passed" : "is-failed"}`;
-    $("exam-result-badge").textContent = r.passed ? "PASSED" : "NOT PASSED";
+    $("exam-result-badge").textContent = r.passed ? tr("exam_passed") : tr("exam_not_passed");
     $("exam-result-score").textContent = `${r.correct_count} / ${r.total_questions} (${r.score_pct}%)`;
     const timeNote = r.timed_out
-      ? `Time expired (${formatTimeMMSS(r.elapsed_seconds)})`
-      : `Completed in ${formatTimeMMSS(r.elapsed_seconds)}`;
-    const unansNote = r.unanswered_count > 0 ? ` · ${r.unanswered_count} unanswered` : "";
-    $("exam-result-meta").textContent =
-      `${timeNote} · Pass mark: ${r.pass_threshold}/${r.total_questions}${unansNote}`;
+      ? tr("exam_time_expired", { time: formatTimeMMSS(r.elapsed_seconds) })
+      : tr("exam_completed_in", { time: formatTimeMMSS(r.elapsed_seconds) });
+    const passNote = tr("exam_pass_mark_meta", {
+      threshold: r.pass_threshold,
+      total: r.total_questions,
+    });
+    const unansNote =
+      r.unanswered_count > 0
+        ? ` · ${tr("exam_unanswered_meta", { count: r.unanswered_count })}`
+        : "";
+    $("exam-result-meta").textContent = `${timeNote} · ${passNote}${unansNote}`;
 
     $("exam-filter-all-count").textContent = String(r.total_questions);
     $("exam-filter-wrong-count").textContent = String(r.wrong_count);
@@ -1248,7 +1297,7 @@
 
     const listEl = $("exam-review-list");
     if (items.length === 0) {
-      listEl.innerHTML = `<div class="card empty-state"><div class="empty-icon">✓</div><h2>Perfect score!</h2><p>You answered every question in this mock exam correctly.</p></div>`;
+      listEl.innerHTML = `<div class="card empty-state"><div class="empty-icon">✓</div><h2>${escapeHtml(tr("exam_perfect_title"))}</h2><p>${escapeHtml(tr("exam_perfect_desc"))}</p></div>`;
       return;
     }
 
@@ -1342,7 +1391,7 @@
         updateNavBadges(undefined, res.bookmarked_count);
         btn.classList.toggle("is-bookmarked", res.is_bookmarked);
         btn.setAttribute("aria-pressed", String(res.is_bookmarked));
-        btn.querySelector("span").textContent = res.is_bookmarked ? "Saved" : "Save";
+        btn.querySelector("span").textContent = res.is_bookmarked ? tr("btn_saved_state") : tr("btn_save");
         const targetItem = examState.results.items.find((it) => it.question.id === qid);
         if (targetItem) targetItem.is_bookmarked = res.is_bookmarked;
       });
@@ -1430,6 +1479,8 @@
         const target = btn.dataset.view;
         if (target === "study") {
           switchView("study", { mode: "smart" });
+        } else if (target === "exam" && state.view === "exam" && !examState.active && examState.results) {
+          showExamOverview();
         } else {
           switchView(target);
         }
@@ -1475,7 +1526,10 @@
     $("btn-settings-reset").addEventListener("click", handleSettingsReset);
 
     $("btn-start-smart").addEventListener("click", () => switchView("study", { mode: "smart" }));
-    $("btn-start-exam-hero").addEventListener("click", () => switchView("exam"));
+    $("btn-start-exam-hero").addEventListener("click", () => {
+      if (!examState.active) examState.results = null;
+      switchView("exam");
+    });
     $("btn-start-failed-hero").addEventListener("click", () => switchView("study", { mode: "failed" }));
     $("btn-open-saved-hero").addEventListener("click", () => switchView("saved"));
     $("kpi-failed-card").addEventListener("click", () => switchView("failed", { scope: "active" }));
@@ -1531,7 +1585,11 @@
     // Mock Exam actions
     $("btn-exam-begin").addEventListener("click", startMockExam);
     $("btn-exam-retry").addEventListener("click", startMockExam);
-    $("btn-exam-to-dash").addEventListener("click", () => switchView("dashboard"));
+    $("btn-exam-history").addEventListener("click", showExamOverview);
+    $("btn-exam-to-dash").addEventListener("click", () => {
+      examState.results = null;
+      switchView("dashboard");
+    });
     $("btn-exam-finish").addEventListener("click", () => finishMockExam(false));
     $("btn-exam-prev").addEventListener("click", () => {
       if (examState.index > 0) {
@@ -1757,7 +1815,7 @@
 
   async function saveSettingPatch(patch) {
     const statusEl = $("settings-save-status");
-    if (statusEl) statusEl.textContent = "Saving…";
+    if (statusEl) statusEl.textContent = tr("settings_saving");
     try {
       const updated = await apiFetch("/api/settings", {
         method: "POST",
@@ -1765,9 +1823,9 @@
         body: JSON.stringify(patch),
       });
       applySettingsToUI(updated);
-      if (statusEl) statusEl.textContent = "Saved";
+      if (statusEl) statusEl.textContent = tr("settings_saved");
     } catch (err) {
-      if (statusEl) statusEl.textContent = "Save failed";
+      if (statusEl) statusEl.textContent = tr("settings_save_failed");
       alert(err.message);
     }
   }

@@ -1849,6 +1849,38 @@ body {
   border: 1px solid var(--border);
   background: var(--bg);
   font-size: 0.88rem;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+}
+
+.exam-history-row-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.exam-history-row-clickable:hover,
+.exam-history-row-clickable:focus-visible {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  outline: none;
+}
+
+.exam-history-row-clickable:active {
+  transform: scale(0.995);
+}
+
+.exam-history-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.exam-history-arrow {
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 0.95rem;
 }
 
 .exam-history-left {

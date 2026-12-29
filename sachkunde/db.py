@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS mock_exam_history (
     passed           INTEGER NOT NULL,
     elapsed_seconds  INTEGER NOT NULL DEFAULT 0,
     timed_out        INTEGER NOT NULL DEFAULT 0,
-    completed_at     TEXT NOT NULL
+    completed_at     TEXT NOT NULL,
+    details_json     TEXT
 );
 
 CREATE TABLE IF NOT EXISTS app_settings (
@@ -102,6 +103,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         row["name"]
         for row in conn.execute("PRAGMA table_info(question_progress)").fetchall()
     }
+    e_cols = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(mock_exam_history)").fetchall()
+    }
 
     with conn:
         if "question_text_de" not in q_cols:
@@ -116,6 +121,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
             conn.execute(
                 "ALTER TABLE question_progress ADD COLUMN bookmarked_at TEXT"
             )
+        if "details_json" not in e_cols:
+            conn.execute("ALTER TABLE mock_exam_history ADD COLUMN details_json TEXT")
         conn.execute(
             """
             CREATE INDEX IF NOT EXISTS idx_progress_bookmarked
@@ -365,14 +372,15 @@ def export_backup(conn: sqlite3.Connection) -> dict[str, Any]:
         """
         SELECT id, total_questions, correct_count, unanswered_count,
                pass_threshold, score_pct, passed, elapsed_seconds,
-               timed_out, completed_at
+               timed_out, completed_at, details_json
         FROM mock_exam_history
         ORDER BY id DESC
         LIMIT 50
         """
     ).fetchall()
-    exam_history = [
-        {
+    exam_history = []
+    for r in exam_rows:
+        entry: dict[str, Any] = {
             "id": int(r["id"]),
             "total_questions": int(r["total_questions"]),
             "correct_count": int(r["correct_count"]),
@@ -384,8 +392,14 @@ def export_backup(conn: sqlite3.Connection) -> dict[str, Any]:
             "timed_out": bool(r["timed_out"]),
             "completed_at": r["completed_at"],
         }
-        for r in exam_rows
-    ]
+        if r["details_json"]:
+            try:
+                parsed_details = json.loads(r["details_json"])
+                if isinstance(parsed_details, list):
+                    entry["details"] = parsed_details
+            except ValueError:
+                pass
+        exam_history.append(entry)
 
     return {
         "app": "sachkunde-nrw",
@@ -494,15 +508,38 @@ def import_backup(conn: sqlite3.Connection, payload: Any) -> dict[str, Any]:
                 total_q = max(1, int(item.get("total_questions", 30) or 30))
                 correct_c = max(0, int(item.get("correct_count", 0) or 0))
                 unans_c = max(0, int(item.get("unanswered_count", 0) or 0))
-                pass_t = max(1, int(item.get("pass_threshold", 24) or 24))
+                default_pass = max(1, min(total_q, int(total_q * 67 / 100 + 0.5)))
+                pass_t = max(1, int(item.get("pass_threshold", default_pass) or default_pass))
                 score_p = float(item.get("score_pct", 0.0) or 0.0)
+                raw_details = item.get("details")
+                details_json = None
+                if isinstance(raw_details, list):
+                    clean_details = []
+                    for d in raw_details:
+                        if not isinstance(d, dict):
+                            continue
+                        try:
+                            dqid = int(d.get("id"))  # type: ignore[arg-type]
+                        except (TypeError, ValueError):
+                            continue
+                        if dqid not in valid_ids:
+                            continue
+                        raw_sel = d.get("selected")
+                        sel_list = (
+                            sorted({str(opt).strip().upper() for opt in raw_sel if str(opt).strip()})
+                            if isinstance(raw_sel, list)
+                            else []
+                        )
+                        clean_details.append({"id": dqid, "selected": sel_list})
+                    if clean_details:
+                        details_json = json.dumps(clean_details, ensure_ascii=False)
                 conn.execute(
                     """
                     INSERT INTO mock_exam_history (
                         total_questions, correct_count, unanswered_count,
                         pass_threshold, score_pct, passed, elapsed_seconds,
-                        timed_out, completed_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        timed_out, completed_at, details_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         total_q,
@@ -514,6 +551,7 @@ def import_backup(conn: sqlite3.Connection, payload: Any) -> dict[str, Any]:
                         max(0, int(item.get("elapsed_seconds", 0) or 0)),
                         1 if item.get("timed_out") else 0,
                         str(item.get("completed_at") or ""),
+                        details_json,
                     ),
                 )
 

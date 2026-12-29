@@ -19,7 +19,6 @@
   const WEIGHT_UNSEEN = 2;
   const DEFAULT_COOLDOWN = 3;
   const PICTURE_IDS = [6, 16, 26, 46, 56, 65, 75];
-  const MOCK_EXAM_PASS_RATIO = 0.8;
 
   let questionsCache = null;
   let questionsById = null;
@@ -790,8 +789,14 @@
     const now = utcNowIso();
 
     const history = loadExamHistory();
+    const prevTopId = history.length > 0 ? Number(history[0].id) || 0 : 0;
+    const examId = Math.max(Date.now(), prevTopId + 1);
+    const details = items.map((it) => ({
+      id: it.question.id,
+      selected: it.selected,
+    }));
     history.unshift({
-      id: Date.now(),
+      id: examId,
       total_questions: total,
       correct_count: correctCount,
       unanswered_count: unansweredCount,
@@ -801,10 +806,12 @@
       elapsed_seconds: safeElapsed,
       timed_out: Boolean(timedOut),
       completed_at: now,
+      details,
     });
     saveExamHistory(history);
 
     return {
+      id: examId,
       total_questions: total,
       correct_count: correctCount,
       wrong_count: total - correctCount,
@@ -831,7 +838,77 @@
       total_exams: history.length,
       passed_count: passedCount,
       best_score_pct: bestPct,
-      items: history.slice(0, 10),
+      items: history.slice(0, 10).map((h) => ({
+        id: h.id,
+        total_questions: h.total_questions,
+        correct_count: h.correct_count,
+        unanswered_count: h.unanswered_count,
+        pass_threshold: h.pass_threshold,
+        score_pct: h.score_pct,
+        passed: Boolean(h.passed),
+        elapsed_seconds: h.elapsed_seconds,
+        timed_out: Boolean(h.timed_out),
+        completed_at: h.completed_at,
+        has_details: Array.isArray(h.details) && h.details.length > 0,
+      })),
+    };
+  }
+
+  function getExamDetail(examId) {
+    const history = loadExamHistory();
+    const record = history.find((h) => Number(h.id) === Number(examId));
+    if (!record) {
+      throw new Error(`Mock exam ${examId} not found`);
+    }
+    if (!Array.isArray(record.details) || record.details.length === 0) {
+      throw new Error("Detailed answers were not saved for this older exam.");
+    }
+    const map = loadProgressMap();
+    const items = [];
+    for (const entry of record.details) {
+      if (!entry || typeof entry !== "object") continue;
+      const qid = Number(entry.id);
+      const q = questionsById.get(qid);
+      if (!q) continue;
+      const qFormatted = formatQuestion(q, true);
+      const rawSel = Array.isArray(entry.selected) ? entry.selected : [];
+      const selected = Array.from(
+        new Set(
+          rawSel
+            .map((s) => String(s).trim().toUpperCase())
+            .filter((s) => s in q.options)
+        )
+      ).sort();
+      const correct = qFormatted.correct_answers;
+      const isUnanswered = selected.length === 0;
+      const isCorrect =
+        !isUnanswered &&
+        selected.length === correct.length &&
+        selected.every((v, idx) => v === correct[idx]);
+      const prog = getProgressFor(map, qid);
+      items.push({
+        question: qFormatted,
+        selected,
+        is_correct: isCorrect,
+        is_unanswered: isUnanswered,
+        is_bookmarked: prog.is_bookmarked,
+      });
+    }
+    const total = Number(record.total_questions) || items.length;
+    const correctCount = Number(record.correct_count) || 0;
+    return {
+      id: record.id,
+      total_questions: total,
+      correct_count: correctCount,
+      wrong_count: Math.max(0, total - correctCount),
+      unanswered_count: Number(record.unanswered_count) || 0,
+      pass_threshold: Number(record.pass_threshold) || 1,
+      score_pct: Number(record.score_pct) || 0,
+      passed: Boolean(record.passed),
+      elapsed_seconds: Number(record.elapsed_seconds) || 0,
+      timed_out: Boolean(record.timed_out),
+      completed_at: record.completed_at || "",
+      items,
     };
   }
 
@@ -922,6 +999,11 @@
 
     if (method === "GET" && path === "/api/exam/history") {
       return getExamHistory();
+    }
+
+    const examDetailMatch = path.match(/^\/api\/exam\/history\/(\d+)$/);
+    if (method === "GET" && examDetailMatch) {
+      return getExamDetail(Number(examDetailMatch[1]));
     }
 
     if (method === "GET" && path === "/api/questions/search") {

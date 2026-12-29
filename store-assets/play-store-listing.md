@@ -30,7 +30,7 @@ FUNKTIONEN
 • Echte Mehrfachauswahl: 1, 2, 3 oder alle 4 Antworten können richtig sein — mit sofortiger farblicher Auswertung
 • Konfigurierbares Meisterschaftsziel: Jede Frage muss standardmäßig 2× hintereinander richtig beantwortet werden (in den Einstellungen von 1× bis 5× anpassbar)
 • Fehlerfragen-Training: Falsch beantwortete Fragen werden automatisch priorisiert und mit Fehlerzähler angezeigt, bis sie sicher sitzen
-• Probeprüfung mit Timer: Realistische Prüfungssimulation (Standard: 30 Zufallsfragen, 20 Minuten, 80 % Bestehensgrenze) mit Prüfungsverlauf
+• Probeprüfung mit Timer: Realistische Prüfungssimulation (Standard: 30 Zufallsfragen, 20 Minuten, 20/30 bzw. 67 % Bestehensgrenze) mit Prüfungsverlauf
 • Zufällige Antwortreihenfolge: Antwortoptionen werden bei jeder Frage sicher gemischt (in den Einstellungen an-/abschaltbar)
 • Themengebiete & Schnellsuche: Übe gezielt einzelne der 20 Kategorien oder suche per Begriff oder Fragenummer (#ID)
 • Merken-Liste, Dunkles Design & JSON-Backup: Speichere deinen Fortschritt als .json-Datei direkt auf dem Gerät
@@ -64,7 +64,7 @@ FEATURES
 • Real multi-select grading: 1, 2, 3, or all 4 choices can be correct, with instant color-coded feedback
 • Configurable mastery goal: Answer each question correctly twice in a row by default (customizable from 1× to 5× in Settings)
 • Smart Study & Failed-Question Drill: Missed questions return automatically with your miss count until mastered
-• Timed Mock Exams: Realistic exam simulation (default: 30 random questions, 20 minutes, 80% pass mark) with persistent score history
+• Timed Mock Exams: Realistic exam simulation (default: 30 random questions, 20 minutes, 20/30 / 67% pass mark) with persistent score history
 • Shuffled answer options: Randomizes answer order on every question (toggleable in Settings) while grading accurately against the official key
 • Practice by Topic & Quick Search: Drill any of the 20 categories or search by German/English keyword or #ID
 • Saved bookmarks, Dark Theme & portable .json file backup/restore

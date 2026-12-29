@@ -118,6 +118,27 @@ def test_pdf_upload_extracts_and_serves_all_seven_pictures(client):
     assert img_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+def test_serve_question_image_works_without_pymupdf(tmp_path: Path, monkeypatch):
+    """Portable Windows .exe excludes pymupdf; /images/<file> must still serve bundled PNGs."""
+    import sys
+
+    images_dir = tmp_path / "images"
+    images_dir.mkdir()
+    src_png = ROOT / "static" / "images" / "q6.png"
+    (images_dir / "q6.png").write_bytes(src_png.read_bytes())
+
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+    monkeypatch.delitem(sys.modules, "sachkunde.pdf_extractor", raising=False)
+
+    app = create_app(db_path=tmp_path / "portable.db", images_dir=images_dir)
+    app.config["TESTING"] = True
+    with app.test_client() as test_client:
+        img_resp = test_client.get("/images/q6.png")
+        assert img_resp.status_code == 200
+        assert img_resp.mimetype == "image/png"
+        assert img_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
+
+
 def test_bookmarks_and_german_translations_api(client):
     # Next question includes German prompt and German options
     nxt = client.get("/api/study/next?mode=smart").get_json()
@@ -207,6 +228,16 @@ def test_category_drill_exam_history_and_bilingual_search(client):
     assert hist["total_exams"] == 1
     assert hist["items"][0]["elapsed_seconds"] == 125
     assert hist["items"][0]["passed"] is False
+    assert hist["items"][0]["has_details"] is True
+
+    # Clicking a saved exam opens its full question-by-question review
+    exam_id = hist["items"][0]["id"]
+    detail = client.get(f"/api/exam/history/{exam_id}").get_json()
+    assert detail["id"] == exam_id
+    assert detail["total_questions"] == 5
+    assert [it["question"]["id"] for it in detail["items"]] == qids
+    assert all(it["is_unanswered"] for it in detail["items"])
+    assert client.get("/api/exam/history/999999").status_code == 404
 
     # Bilingual search by #ID, English keyword, and German keyword
     by_id = client.get("/api/questions/search?q=%23118").get_json()
@@ -326,6 +357,7 @@ def test_backup_export_and_import_roundtrip(client):
     assert "6" in exported["progress"]
     assert exported["progress"]["6"]["is_bookmarked"] is True
     assert len(exported["exam_history"]) == 1
+    assert len(exported["exam_history"][0]["details"]) == 5
 
     # Wipe everything and reset settings to defaults
     client.post("/api/progress/reset", json={"clear_bookmarks": True, "clear_exam_history": True})
@@ -342,4 +374,8 @@ def test_backup_export_and_import_roundtrip(client):
     assert imp_data["settings"]["mastery_target"] == 3
     assert imp_data["dashboard"]["overall"]["total_attempts"] == 1
     assert imp_data["dashboard"]["overall"]["bookmarked_count"] == 1
-    assert client.get("/api/exam/history").get_json()["total_exams"] == 1
+    restored_hist = client.get("/api/exam/history").get_json()
+    assert restored_hist["total_exams"] == 1
+    assert restored_hist["items"][0]["has_details"] is True
+    restored_detail = client.get(f"/api/exam/history/{restored_hist['items'][0]['id']}").get_json()
+    assert len(restored_detail["items"]) == 5
